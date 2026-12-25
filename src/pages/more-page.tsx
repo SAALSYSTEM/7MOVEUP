@@ -301,6 +301,7 @@ export function MorePage() {
                 exercises: pendingImport.customExercises.length,
                 notes: pendingImport.exerciseNotes.length,
                 measurements: pendingImport.measurements.length,
+                food: pendingImport.foods.length + pendingImport.foodEntries.length,
               })}
             </p>
             <p className="mt-1 text-xs text-subtle">

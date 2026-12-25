@@ -1,0 +1,64 @@
+import { describe, expect, it } from "vitest";
+
+import { recipeValues } from "@/domain/food";
+import type { Food, FoodPortion } from "@/domain/types";
+import { createTranslator } from "@/i18n";
+
+import { readShared, shareMessage } from "./food-share";
+
+const t = createTranslator("de");
+const stamp = "2026-12-25T08:00:00.000Z";
+const portions: FoodPortion[] = [
+  { foodId: "bls-M710100", name: "Skyr", base: "g", per100: { kcal: 64, protein: 10.4, carbs: 3.7, fat: 0.2 }, amount: 250, unit: "base" },
+  { foodId: "bls-H180100", name: "Paranuss", base: "g", per100: { kcal: 704, protein: 17, carbs: 2.8, fat: 68.1 }, piece: { kind: "piece", weight: 5 }, amount: 1, unit: "piece" },
+];
+const ingredients = portions.map((p, i) => ({ ...p, id: `i${i}` }));
+const recipe: Food = { id: "r", profileId: "p", kind: "recipe", source: "own", name: "Mein Frühstück", ingredients, ...recipeValues(ingredients, 1), createdAt: stamp, updatedAt: stamp };
+const whey: Food = { id: "w", profileId: "p", kind: "food", source: "own", name: "Whey „Süß & cremig“ 🍦", base: "g", per100: { kcal: 392, protein: 78, carbs: 6.5, fat: 6 }, piece: { kind: "portion", weight: 30 }, createdAt: stamp, updatedAt: stamp };
+
+const withCode = (data: unknown) => `Hallo [7MU1:${btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(data))))}]`;
+
+describe("Teilen per Nachricht", () => {
+  it("ist auch ohne App lesbar", () => {
+    const message = shareMessage(recipe, t, "de");
+    expect(message).toContain("Mein Frühstück\n1 Portion: 195 kcal, 27 g Eiweiß");
+    expect(message).toContain("250 g Skyr\n1 Stück Paranuss");
+    expect(message).toContain("Geteiltes übernehmen");
+  });
+
+  it("Rezept kommt mit gleichen Werten an, ohne fremde Kennungen", () => {
+    const shared = readShared(shareMessage(recipe, t, "de"));
+    expect(shared).toMatchObject({ kind: "recipe", source: "own", name: "Mein Frühstück", portions: 1, piece: recipe.piece });
+    expect(shared?.per100.kcal).toBeCloseTo(recipe.per100.kcal);
+    expect(shared?.ingredients?.map(({ name, amount, unit, piece }) => ({ name, amount, unit, piece }))).toEqual(portions.map(({ name, amount, unit, piece }) => ({ name, amount, unit, piece })));
+    expect(shared?.ingredients?.some((i) => i.foodId)).toBe(false);
+  });
+
+  it("Lebensmittel mit Umlauten, Anführungszeichen und Emoji", () => {
+    const shared = readShared(`Schau mal:\n${shareMessage(whey, t, "de")}\nGesendet von meinem iPhone`);
+    expect(shared).toEqual({ kind: "food", source: "own", name: whey.name, base: "g", per100: whey.per100, piece: whey.piece });
+  });
+
+  it("verträgt umbrochene Nachrichten", () => {
+    const broken = shareMessage(whey, t, "de").replace(/([A-Za-z0-9+/]{40})/g, "$1\n");
+    expect(readShared(broken)?.name).toBe(whey.name);
+  });
+
+  it("lehnt Unbrauchbares ab, statt falsche Werte zu speichern", () => {
+    for (const text of ["", "Hallo", "[7MU1:]", "[7MU1:abc]", shareMessage(whey, t, "de").slice(0, -20)]) expect(readShared(text), text).toBeUndefined();
+    const item = ["Test", "g", [100, 1, 2, 3], null];
+    expect(readShared(withCode({ i: item }))?.name).toBe("Test");
+    for (const data of [
+      { i: ["Test", "g", [-5, 1, 2, 3], null] },
+      { i: ["", "g", [100, 1, 2, 3], null] },
+      { i: ["Test", "kg", [100, 1, 2, 3], null] },
+      { i: ["Test", "g", [100, 1, 2, 3], ["piece", 0]] },
+      { i: ["Test", "g", ["100", 1, 2, 3], null] },
+      { i: item, r: [0, [[item, 1, "b"]]] },
+      { i: item, r: [1, []] },
+      { i: item, r: [1, [[item, -1, "b"]]] },
+    ]) {
+      expect(readShared(withCode(data)), JSON.stringify(data)).toBeUndefined();
+    }
+  });
+});

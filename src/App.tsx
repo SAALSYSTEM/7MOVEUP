@@ -9,6 +9,8 @@ import { asset, ROUTER_BASENAME } from "@/lib/asset";
 import { ExerciseDetailPage } from "@/pages/exercise-detail-page";
 import { ExerciseFormPage } from "@/pages/exercise-form-page";
 import { ExercisesPage } from "@/pages/exercises-page";
+import { FoodGoalPage } from "@/pages/food-goal-page";
+import { FoodItemsPage } from "@/pages/food-items-page";
 import { FoodPage } from "@/pages/food-page";
 import { HomePage } from "@/pages/home-page";
 import { MorePage } from "@/pages/more-page";
@@ -19,6 +21,7 @@ import { CapturePage } from "@/pages/capture-page";
 import { HistoryPage } from "@/pages/history-page";
 import { PlansPage } from "@/pages/plans-page";
 import { ProgressPage } from "@/pages/progress-page";
+import { RecipePage } from "@/pages/recipe-page";
 import { SessionPage } from "@/pages/session-page";
 import { TrainingPage } from "@/pages/training-page";
 import { WelcomePage } from "@/pages/welcome-page";
@@ -26,7 +29,14 @@ import { ResumeActiveSession } from "@/components/layout/resume-active-session";
 import { ScrollToTop } from "@/components/layout/scroll-to-top";
 
 /** Routen mit eigener Aktionsleiste unten blenden die Hauptnavigation aus. */
-const ROUTES_WITHOUT_NAV = [/^\/training\/session\//, /^\/training\/plans\//, /^\/exercises\/new$/, /^\/exercises\/[^/]+\/edit$/];
+const ROUTES_WITHOUT_NAV = [
+  /^\/training\/session\//,
+  /^\/training\/plans\//,
+  /^\/exercises\/new$/,
+  /^\/exercises\/[^/]+\/edit$/,
+  /^\/food\/recipes\//,
+  /^\/food\/goal$/,
+];
 
 function Shell() {
   const location = useLocation();
@@ -52,6 +62,9 @@ function Shell() {
         <Route path="/progress/values" element={<HistoryPage />} />
         <Route path="/calendar" element={<CalendarPage />} />
         <Route path="/food" element={<FoodPage />} />
+        <Route path="/food/items" element={<FoodItemsPage />} />
+        <Route path="/food/recipes/:recipeId" element={<RecipePage />} />
+        <Route path="/food/goal" element={<FoodGoalPage />} />
         <Route path="/more" element={<MorePage />} />
         <Route path="/welcome" element={<WelcomePage />} />
         <Route path="*" element={<HomePage />} />

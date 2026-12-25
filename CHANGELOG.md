@@ -2,6 +2,17 @@
 
 Alle nennenswerten Änderungen an 7MOVEUP. Neueste oben.
 
+## Unveröffentlicht
+
+- **Essen ist da:** Der Bereich „Essen“ ersetzt den Platzhalter. **Heute** zeigt, wie viele Kalorien noch übrig sind, den Stand von Eiweiß, Kohlenhydraten und Fett und eine Zeile je Mahlzeit (Frühstück, Mittagessen, Abendessen, Snacks). Antippen klappt die Einträge auf; dort lässt sich die Menge ändern oder der Eintrag löschen. Mit den Pfeilen geht es zu anderen Tagen, auch zum Nachtragen.
+- **Schnell eintragen:** Erst kommen die eigenen Lebensmittel (zuletzt benutzte zuerst), dann die Grunddatenbank. Was einmal eingetragen wurde, steht danach in der eigenen Liste; das Plus nimmt gleich die letzte Menge. Die nächste offene Mahlzeit bietet „Wie gestern“ mit einem Tipp an. „Rückgängig“ steht im Hinweis.
+- **Grunddatenbank:** 7.140 Lebensmittel aus dem Bundeslebensmittelschlüssel 4.0 (Max Rubner-Institut, CC BY 4.0) liegen der App bei und funktionieren offline. 253 Alltagslebensmittel haben normale Namen und Suchwörter („Nudeln“, „Hüttenkäse“), viele zählen in Stück, Scheiben, EL, TL, Gläsern oder Tassen. Die Gewichte sind Durchschnittswerte und je Lebensmittel änderbar.
+- **Selbst anlegen:** Name und Werte von der Packung je 100 g oder 100 ml, auf Wunsch mit Gewicht pro Stück oder Portion. Tippfehler fallen auf: kJ statt kcal, mehr als 100 g Nährstoffe, unpassende Kalorien.
+- **Rezepte:** Zutaten mit Menge, Anzahl der Portionen, Werte pro Portion laufen mit. Ändert sich ein Lebensmittel, rechnen Rezepte mit den neuen Werten weiter; eingetragene Tage bleiben unverändert.
+- **Ziel:** Kalorien höchstens, Eiweiß mindestens, Fett als Anteil. Die Kohlenhydrate ergeben sich; die drei Anteile ergeben immer 100 %.
+- **Teilen:** Rezepte und Lebensmittel als normale Nachricht verschicken (lesbar für alle) und in einer anderen 7MOVEUP-App über „Geteiltes übernehmen“ einfügen. Kein Server, kein Konto.
+- **Datenbank Version 3, Backup-Format 3:** nur neue Tabellen und Felder. Trainings, Pläne, Körperwerte und Einstellungen bleiben unverändert, ältere Backups bleiben importierbar. Ein Backup mit Essen lässt sich in 1.8.1 und älter nicht importieren (die App lehnt es ab, statt Essen still wegzulassen). Ein Rückschritt auf 1.8.1 ist ohne Datenverlust möglich.
+
 ## 1.8.1 – 2026-12-25
 
 - **Sicherheitsupdates:** Alle 13 Meldungen von `npm audit` sind geschlossen (jetzt 0). In der App selbst: React Router 7.18.8 und Zod 4.6.7. Nur beim Bauen verwendet: Vite 8.3.8 sowie cross-spawn, fast-uri, semver, serialize-javascript, terser und glob.

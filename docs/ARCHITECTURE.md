@@ -17,7 +17,7 @@ Lokale mobile-first PWA ohne Backend. Daten zuerst in IndexedDB. UI greift über
 - `/` Heute · `/calendar` Kalender (gehört zu Heute)
 - `/training` Training mit Tabs `Plan | Übungen` · `/exercises` Übungen
 - `/progress` Fortschritt · `/progress/metrics` Messwerte
-- `/food` Coming Soon
+- `/food` Essen (Heute) · `/food/items` Lebensmittel und Rezepte · `/food/recipes/:id` Rezept · `/food/goal` Ziel
 - `/more` Mehr
 
 ## Datenpersistenz
@@ -33,12 +33,13 @@ IndexedDB speichert:
 - Satzdaten/Zeiten
 - Kalenderzuordnung
 - Körperwerte (Messwert-Einstellungen, Messungen)
+- Essen (eigene Lebensmittel und Rezepte, Einträge, Ziel)
 
 Keine Blob-Videos in V1.
 
 ## Backup
 
-Ein Export enthält nur den aktuellen Nutzer. Format versioniert mit `schemaVersion` (aktuell 2; Version 1 wird weiterhin importiert).
+Ein Export enthält nur den aktuellen Nutzer. Format versioniert mit `schemaVersion` (aktuell 3; Version 1 und 2 werden weiterhin importiert).
 
 ## Supabase später
 
@@ -51,7 +52,7 @@ Die UI soll von lokalen Details entkoppelt sein. Später können Repository-Impl
 | Schicht | Ort |
 | --- | --- |
 | UI – Seiten | `src/pages/*` |
-| UI – Komponenten | `src/components/{ui,layout,home,training,exercises}` (shadcn-Struktur: `src/components/ui`) |
+| UI – Komponenten | `src/components/{ui,layout,home,training,exercises,body,food}` (shadcn-Struktur: `src/components/ui`) |
 | Application Services | `src/services/workout-service.ts` (Session starten/abschließen), `src/services/feedback.ts` (Web Audio + Vibration/iOS-Haptik), `src/hooks/use-countdown.ts` (Timer, Wake Lock) |
 | Domänenlogik (rein, getestet) | `src/domain/*` – Typen, Tagesspruch, Progression, Kalender/Wochenstatistik |
 | Repository-Verträge | `src/data/repositories.ts` |
@@ -63,9 +64,9 @@ Die UI soll von lokalen Details entkoppelt sein. Später können Repository-Impl
 
 Die UI importiert nie Dexie. Repositories melden Schreibvorgänge über `src/data/events.ts`; `useData()` lädt daraufhin neu. Eine Supabase-Implementierung muss nur dieselben Interfaces erfüllen und nach Schreibvorgängen `notifyDataChanged()` aufrufen.
 
-### IndexedDB-Tabellen (Dexie, DB `7moveup`, Version 2)
+### IndexedDB-Tabellen (Dexie, DB `7moveup`, Version 3)
 
-`meta` (aktuelles Profil, letztes Backup), `profiles`, `settings`, `customExercises`, `exerciseNotes` (`[profileId+exerciseId]`), `plans`, `sessions`; seit Version 2 zusätzlich `bodySettings` und `measurements` (`[profileId+date]`). Schema-Änderungen nur additiv.
+`meta` (aktuelles Profil, letztes Backup), `profiles`, `settings`, `customExercises`, `exerciseNotes` (`[profileId+exerciseId]`), `plans`, `sessions`; seit Version 2 zusätzlich `bodySettings` und `measurements` (`[profileId+date]`), seit Version 3 `foods`, `foodEntries` (`[profileId+date]`, `[profileId+updatedAt]`) und `foodGoals`. Schema-Änderungen nur additiv.
 Built-in-Übungen liegen nicht in der DB, sondern kommen aus den Seed-Dateien – so können spätere Seed-Updates ohne Migration ausgeliefert werden.
 
 ### Entscheidungen
@@ -77,4 +78,5 @@ Built-in-Übungen liegen nicht in der DB, sondern kommen aus den Seed-Dateien �
 - **Gewicht** wird immer als `weightPerDumbbellKg` gespeichert und bei Kurzhantel-/Kettlebell-Übungen als „kg je Hantel“ angezeigt.
 - **Tagesspruch (v1.1):** 10 kurze Sprüche à 2–5 Wörter (`src/domain/motivation.ts`). Auswahl über eine feste 10er-Permutation der lokalen Tagesnummer → am selben Tag stabil, am Folgetag garantiert anders, alle 10 Tage jeder Spruch einmal. Die Startseite zeigt immer nur ein Wort: einblenden 0,42 s → 1,2 s stehen (letztes Wort 1,4 s) → ausblenden 0,38 s → nächstes Wort, endlos. Schriftgröße richtet sich nach dem längsten Wort des Tages, damit nichts springt.
 - **Progression (2×-Regel, `progressionHint` in `src/domain/progression.ts`):** Nie automatische Änderung. Eine Einheit ist „oben“ (jeder Satz ≥ Wdh. bis bzw. Zielzeit), „unten“ (jeder Satz < Wdh. von bzw. Zielzeit) oder „Mitte“. Hinweis „Gewicht/Zeit/Schwierigkeit prüfen – ggf. erhöhen/reduzieren“ nur, wenn die **beiden letzten** Einheiten der Übung beide oben oder beide unten sind. Vergleichbar nur bei gleicher Satzzahl, Wdh. von/bis bzw. Zielzeit, Je-Seite-Status (fehlend = aus), gleichem Gewicht in allen Sätzen – und gleich dem heutigen Ziel; alles andere (zusätzliche/fehlende Sätze, gemischte Gewichte, fehlende Werte) → kein Hinweis. Zustandslos: keine gespeicherte Kette, kein Feld; nach Gewichts- oder Planänderung beginnt sie von selbst neu. Heute schon anderes Gewicht eingetragen → Hinweis aus. `getRecentPerformances` liefert die letzten Einheiten. `progressionStepKg` (Plan/Einheit) ist veraltet und wird nur noch durchgereicht.
+- **Essen:** Die Grunddatenbank liegt wie die Built-in-Übungen nicht in der DB, sondern als Datei im Build (eigener Chunk, erst bei der ersten Suche geladen, vom Service Worker offline gehalten). Einträge und Zutaten sind Kopien (`FoodPortion`), siehe `PROJECT_STATE.md`.
 - **YouTube** wird erst nach Tippen über `youtube-nocookie.com` eingebettet; der Link „Video öffnen“ ist immer da.

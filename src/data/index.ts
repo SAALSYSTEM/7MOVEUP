@@ -14,6 +14,7 @@ export const exerciseRepository = local.exercises;
 export const planRepository = local.plans;
 export const workoutRepository = local.workouts;
 export const bodyRepository = local.body;
+export const foodRepository = local.food;
 export const backupService = createLocalBackupService(db, local);
 
 /** Persistenten Speicher anfragen, damit der Browser IndexedDB nicht still räumt. */

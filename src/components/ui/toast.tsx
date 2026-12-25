@@ -2,18 +2,20 @@ import { AnimatePresence, motion } from "framer-motion";
 import { CircleCheck } from "lucide-react";
 import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from "react";
 
-type Toast = { id: number; message: string };
+/** z. B. „Rückgängig“ – so ein Hinweis bleibt etwas länger stehen */
+type ToastAction = { label: string; onClick: () => void };
+type Toast = { id: number; message: string; action?: ToastAction };
 
-const ToastContext = createContext<(message: string) => void>(() => {});
+const ToastContext = createContext<(message: string, action?: ToastAction) => void>(() => {});
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toast, setToast] = useState<Toast | null>(null);
   const timer = useRef<number | undefined>(undefined);
 
-  const show = useCallback((message: string) => {
+  const show = useCallback((message: string, action?: ToastAction) => {
     window.clearTimeout(timer.current);
-    setToast({ id: Date.now(), message });
-    timer.current = window.setTimeout(() => setToast(null), 2600);
+    setToast({ id: Date.now(), message, action });
+    timer.current = window.setTimeout(() => setToast(null), action ? 5000 : 2600);
   }, []);
 
   return (
@@ -35,6 +37,18 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             >
               <CircleCheck size={18} className="shrink-0 text-success" aria-hidden />
               {toast.message}
+              {toast.action && (
+                <button
+                  type="button"
+                  className="pointer-events-auto -my-2 -mr-2 ml-1 h-11 shrink-0 rounded-xl px-3 font-bold text-accent-light"
+                  onClick={() => {
+                    setToast(null);
+                    toast.action?.onClick();
+                  }}
+                >
+                  {toast.action.label}
+                </button>
+              )}
             </motion.div>
           )}
         </AnimatePresence>

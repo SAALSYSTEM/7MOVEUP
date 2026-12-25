@@ -1,14 +1,15 @@
 import { z } from "zod";
 
-import { BODY_REGIONS, EQUIPMENT, TRACKING_TYPES, type CustomEquipmentKey } from "@/domain/types";
+import { BODY_REGIONS, EQUIPMENT, MEALS, PIECE_KINDS, TRACKING_TYPES, type CustomEquipmentKey } from "@/domain/types";
 
 export const BACKUP_APP_ID = "7MOVEUP";
 /**
  * 1 = V1 (Profil, Übungen, Notizen, Pläne, Trainings, Einstellungen)
  * 2 = + Körperwerte (Messungen, Messwert-Auswahl, Messtage) und Einheiten-Einstellung.
- * Version-1-Dateien bleiben importierbar: die neuen Felder sind optional.
+ * 3 = + Essen (eigene Lebensmittel, Rezepte, Einträge, Ziel).
+ * Ältere Dateien bleiben importierbar: die neuen Felder sind optional.
  */
-export const BACKUP_SCHEMA_VERSION = 2;
+export const BACKUP_SCHEMA_VERSION = 3;
 
 const isoDate = z.string().min(1);
 
@@ -171,6 +172,54 @@ const measurementSchema = z.object({
   updatedAt: isoDate,
 });
 
+const amount = z.number().finite().nonnegative();
+export const nutritionSchema = z.object({ kcal: amount, protein: amount, carbs: amount, fat: amount });
+export const pieceSchema = z.object({ kind: z.enum(PIECE_KINDS), weight: z.number().finite().positive() });
+
+const portionSchema = z.object({
+  foodId: z.string().optional(),
+  name: z.string().min(1),
+  base: z.enum(["g", "ml"]),
+  per100: nutritionSchema,
+  piece: pieceSchema.optional(),
+  amount,
+  unit: z.enum(["piece", "base"]),
+});
+
+const foodSchema = z.object({
+  id: z.string().min(1),
+  profileId: z.string().optional(),
+  kind: z.enum(["food", "recipe"]),
+  source: z.enum(["own", "bls"]),
+  name: z.string().min(1),
+  base: z.enum(["g", "ml"]),
+  per100: nutritionSchema,
+  piece: pieceSchema.optional(),
+  ingredients: z.array(portionSchema.extend({ id: z.string().min(1) })).optional(),
+  portions: z.number().finite().positive().optional(),
+  lastAmount: portionSchema.pick({ amount: true, unit: true }).optional(),
+  lastUsedAt: isoDate.optional(),
+  createdAt: isoDate,
+  updatedAt: isoDate,
+});
+
+const foodEntrySchema = portionSchema.extend({
+  id: z.string().min(1),
+  profileId: z.string().optional(),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  meal: z.enum(MEALS),
+  createdAt: isoDate,
+  updatedAt: isoDate,
+});
+
+const foodGoalSchema = z.object({
+  profileId: z.string().optional(),
+  kcal: z.number().finite().positive(),
+  proteinG: amount,
+  fatPercent: amount,
+  updatedAt: isoDate,
+});
+
 export const backupSchema = z.object({
   app: z.literal(BACKUP_APP_ID),
   schemaVersion: z.number().int().min(1),
@@ -191,6 +240,10 @@ export const backupSchema = z.object({
   // ab Version 2 – fehlen in Version-1-Dateien
   bodySettings: bodySettingsSchema.optional(),
   measurements: z.array(measurementSchema).default([]),
+  // ab Version 3 – fehlen in älteren Dateien
+  foods: z.array(foodSchema).default([]),
+  foodEntries: z.array(foodEntrySchema).default([]),
+  foodGoal: foodGoalSchema.optional(),
 });
 
 export type BackupFile = z.infer<typeof backupSchema>;
@@ -205,7 +258,7 @@ export type BackupParseResult = { ok: true; backup: BackupFile } | { ok: false; 
 
 /**
  * Migrationen älterer Schema-Versionen landen hier.
- * 1 → 2: nichts umzubauen, Körperwerte fehlen einfach (Standardwerte greifen).
+ * 1 → 2 → 3: nichts umzubauen, Körperwerte bzw. Essen fehlen einfach (Standardwerte greifen).
  * Neuere Dateien werden abgelehnt statt still Daten zu verlieren.
  */
 function migrate(raw: Record<string, unknown>): Record<string, unknown> {

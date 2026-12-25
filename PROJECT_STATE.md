@@ -19,7 +19,7 @@ Feste Bottom-Navigation mit fünf Punkten:
 | Heute | `/`, `/calendar` | Motivation, Training starten, heute fällig, als Nächstes, Woche kompakt, „Kalender öffnen“, Backup-Zeile |
 | Training | `/training`, `/training/plans/:id`, `/training/session/:id`, `/exercises/…` | Tabs **Plan \| Übungen** – Plan, Vorlagen, Übungsbibliothek |
 | Fortschritt | `/progress`, `/progress/metrics` | Körperwerte: 3 Kacheln, Analyse, Messwerte verwalten |
-| Essen | `/food` | Coming Soon |
+| Essen | `/food`, `/food/items`, `/food/recipes/:id`, `/food/goal` | Tabs **Heute \| Lebensmittel** – Tag mit Mahlzeiten, eigene Lebensmittel und Rezepte, Ziel |
 | Mehr | `/more` | Profil, Sprache, Einheiten, Ton/Haptik, Daten (Backup) |
 
 Der Kalender hat keinen eigenen Navigationspunkt; er öffnet sich über „Kalender öffnen“ auf Heute und gehört in der Navigation zu Heute. Alte Links `/training?tab=calendar` leiten auf `/calendar` um.
@@ -67,6 +67,17 @@ Der Kalender hat keinen eigenen Navigationspunkt; er öffnet sich über „Kalen
 - **Entwicklung** = neuester minus erster Wert im Zeitraum; bei weniger als 2 Werten „Zu wenige Werte“. Dazu Ø · Min · Max.
 - Zugang zur Verwaltung über „Messwerte“.
 
+### Essen
+
+- **Reihenfolge beim Eintragen:** eigene Liste (`foods`, zuletzt benutzt zuerst) → Grunddatenbank (liegt der App bei, offline) → selbst anlegen. Nichts wird online abgefragt. Wer etwas aus der Grunddatenbank einträgt, hat es danach in der eigenen Liste (`id` = `bls-<Code>`), samt letzter Menge und Stückgewicht.
+- **Einträge und Zutaten speichern ihre Werte selbst** (`FoodPortion`: Name, Werte je 100 g/ml, Stückgewicht, Menge). Deshalb bleiben alte Tage richtig, wenn ein Lebensmittel geändert oder gelöscht wird. Rezepte übernehmen geänderte Werte ihrer Zutaten (`updateIngredient`), Tage nie.
+- **Rezept = Lebensmittel mit Zutaten:** `per100` und `piece` (eine Portion) werden beim Speichern berechnet, dadurch gibt es nur eine Mengenlogik. Rezepte in Rezepten gibt es nicht.
+- **„Wie gestern“** gibt es höchstens einmal: für die nächste offene Hauptmahlzeit nach der letzten eingetragenen (`suggestMeal`, schaut 14 Tage zurück). Menge von damals, Werte von heute.
+- **Ziel:** kcal (mindestens 1.200) und Eiweiß in Gramm, Fett als Anteil; Kohlenhydrate sind der Rest (`goalMacros`). Es gilt für alle Tage, auch rückwirkend.
+- **Grunddatenbank** (`src/data/seed/base-foods.tsv`): Auszug aus dem BLS 4.0, Quelle und Änderungen stehen in `base-foods.ts` und in der App unter Lebensmittel (Pflicht nach CC BY 4.0). Alltagsnamen, Zähleinheiten und Suchwörter: `everyday-foods.ts`. Wird erst beim ersten Suchen geladen.
+- **Teilen** (`src/lib/food-share.ts`): lesbare Nachricht mit kurzem Code am Ende. Bewusst kein Link: Auf dem iPhone würde er Safari öffnen, dessen Speicher von der App auf dem Home-Bildschirm getrennt ist.
+- Jedes Handy hat seine eigene Liste. Eine gemeinsame Liste bräuchte einen Server.
+
 ### Messpläne und Fortschritt
 
 - Seiten unter Fortschritt: `/progress` (Analyse, unverändert) mit Knöpfen **Messwerte** (`/progress/metrics`) | **Plan** (`/progress/plan`) | **Erfassen** (`/progress/capture`) und Link **Meine erfassten Werte** (`/progress/values`); Unterseiten mit Zurück-Knopf (`SubHeader`).
@@ -106,6 +117,9 @@ Typen: `src/domain/types.ts`. Jede Zeile gehört zu genau einem Profil (`profile
 | `WorkoutSession` | ein Training mit Sätzen/Zeiten (bei „Je Seite“ Zeilenpaare mit `side`); offenes Training inkl. laufender Timer |
 | `BodySettings` | Reihenfolge + aktiv je Messwert (`metrics`), eigene Messwerte (`custom`), `measureWeekdays` |
 | `BodyMeasurement` | `date` (lokal), `time?`, `values: { [messwertSchlüssel]: Zahl in Basiseinheit }` |
+| `Food` | eigenes oder gemerktes Lebensmittel bzw. Rezept (`kind`, `source`, `per100`, `piece?`, `ingredients?`, `portions?`, `lastAmount?`) |
+| `FoodEntry` | ein Eintrag: `date` (lokal), `meal`, Menge und eigene Kopie der Nährwerte |
+| `FoodGoal` | `kcal`, `proteinG`, `fatPercent` |
 
 Schlüssel der Standardwerte sind fest (`weight`, `body_fat`, `body_water`, `muscle_kg`, `muscle_pct`, `bone`, `scale_kcal`, `bmi`, `waist`, `hip`, `chest`, `upper_arm`, `thigh`); eigene beginnen mit `custom-`.
 
@@ -117,14 +131,15 @@ IndexedDB-Datenbank `7moveup` über Dexie (`src/data/local/db.ts`):
 | --- | --- |
 | 1 | `meta`, `profiles`, `settings`, `customExercises`, `exerciseNotes`, `plans`, `sessions` |
 | 2 | + `bodySettings`, `measurements` (rein additiv – keine Umwandlung bestehender Daten) |
+| 3 | + `foods`, `foodEntries`, `foodGoals` (rein additiv; ältere App-Versionen öffnen die Datenbank weiterhin) |
 
 `meta` enthält das aktuelle Profil und `lastBackupAt`.
 
-**Backup-Datei** (`src/data/backup.ts`, zod): `schemaVersion: 2` mit zusätzlich `bodySettings?`, `measurements`, `settings.unitSystem?` und `settings.customEquipment?` (Geräte-Schlüssel an Übungen: Standard oder `equip-…`). Dateien mit `schemaVersion: 1` werden weiterhin importiert (fehlende Felder = leer). Import ersetzt alle Daten des Profils – auch Körperwerte. Version 1.2.0 lehnt Dateien mit Version 2 ab („neuere Version“), statt Daten still zu verlieren. „Je Seite“ ergänzt nur optionale Felder (`perSide`, `switchSec` am Plan und Ziel, `side` am Satz) – keine neue Schemaversion, alte Dateien bleiben gültig.
+**Backup-Datei** (`src/data/backup.ts`, zod): `schemaVersion: 3` mit `foods`, `foodEntries` und `foodGoal?`; seit Version 2 zusätzlich `bodySettings?`, `measurements`, `settings.unitSystem?` und `settings.customEquipment?` (Geräte-Schlüssel an Übungen: Standard oder `equip-…`). Dateien mit `schemaVersion: 1` und `2` werden weiterhin importiert (fehlende Felder = leer). Import ersetzt alle Daten des Profils – auch Körperwerte und Essen. Version 1.2.0 lehnt Dateien mit Version 2 ab („neuere Version“), statt Daten still zu verlieren. „Je Seite“ ergänzt nur optionale Felder (`perSide`, `switchSec` am Plan und Ziel, `side` am Satz) – keine neue Schemaversion, alte Dateien bleiben gültig.
 
 ## Tests
 
-- `npm test` – Vitest: Domänenlogik (Kalender, Progression, Körperwerte, Zeiträume, Statistik, Backup-Hinweis), Backup-Round-Trip v1/v2, Dexie-Upgrade v1 → v2 (fake-indexeddb).
+- `npm test` – Vitest: Domänenlogik (Kalender, Progression, Körperwerte, Zeiträume, Statistik, Backup-Hinweis), Essen (Rechnen, Suche, Teilen), Backup-Round-Trip v1/v2/v3, Dexie-Upgrade v1 → v2 → v3 und zurück (fake-indexeddb).
 - `npm run build` – Typecheck + Build; `npm run lint` – oxlint.
 - End-to-End-Prüfskripte (Playwright) liegen lokal unter `marketing-video/work/` (nicht eingecheckt).
 
@@ -132,4 +147,5 @@ IndexedDB-Datenbank `7moveup` über Dexie (`src/data/local/db.ts`):
 
 1. Neue Entwicklungsstufen wieder auf einem Feature-Branch (Cloudflare-Preview), `main` erst nach Freigabe.
 2. Marketing-Video neu rendern, wenn der Launch vorbereitet wird (Navigation hat sich geändert; die Szene „Merkt sich alles“ zeigt noch den alten Hinweis „Steigerung möglich · +2 kg“, den es seit 1.8.0 nicht mehr gibt).
-3. Danach erst weitere Bereiche planen. Bewusst **noch nicht**: Blutdruck, Puls, Ernährung, Barcode, Lebensmitteldatenbank, Fotoanalyse, Blutwerte, Supplemente, Supabase/Accounts/Cloud-Sync, Planarchive, Dashboards.
+3. Essen weiter: Barcode und Online-Suche (Open Food Facts), dann Trinken und Supplements, zuletzt Nährwerttabelle per Foto (KI). Jeder Schritt einzeln und erst nach Absprache.
+4. Bewusst **noch nicht**: Blutwerte, Supabase/Accounts/Cloud-Sync, Planarchive, Dashboards.

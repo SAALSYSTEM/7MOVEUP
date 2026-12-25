@@ -15,7 +15,9 @@ type StepperProps = {
   /** Dezimalstellen erlauben (Gewicht) */
   decimal?: boolean;
   unit?: string;
-  size?: "md" | "lg";
+  size?: "md" | "lg" | "xl";
+  /** Wert schon während des Tippens melden (für mitlaufende Berechnungen) */
+  live?: boolean;
   disabled?: boolean;
   className?: string;
 };
@@ -43,6 +45,7 @@ export function Stepper({
   decimal = false,
   unit,
   size = "md",
+  live,
   disabled,
   className,
 }: StepperProps) {
@@ -57,7 +60,7 @@ export function Stepper({
 
   const buttonClass = cn(
     "flex shrink-0 items-center justify-center rounded-full bg-elevated text-fg transition active:scale-95 active:bg-[#26262a] disabled:opacity-30",
-    size === "lg" ? "h-12 w-12" : "h-11 w-11",
+    size === "xl" ? "h-14 w-14" : size === "lg" ? "h-12 w-12" : "h-11 w-11",
   );
 
   return (
@@ -91,13 +94,18 @@ export function Stepper({
             setDraft(null);
             onChange(parsed == null ? undefined : clamp(decimal ? parsed : Math.round(parsed)));
           }}
-          onChange={(e) => setDraft(e.target.value.replace(/[^\d.,]/g, ""))}
+          onChange={(e) => {
+            const text = e.target.value.replace(/[^\d.,]/g, "");
+            setDraft(text);
+            const parsed = live ? parse(text) : undefined;
+            if (parsed != null) onChange(clamp(parsed));
+          }}
           onKeyDown={(e) => {
             if (e.key === "Enter") e.currentTarget.blur();
           }}
           className={cn(
             "tabular w-full rounded-xl bg-transparent text-center font-black text-fg outline-none focus:bg-elevated",
-            size === "lg" ? "h-12 text-2xl" : "h-11 text-xl",
+            size === "xl" ? "h-14 text-[44px] tracking-[-0.03em]" : size === "lg" ? "h-12 text-2xl" : "h-11 text-xl",
           )}
           placeholder="–"
         />

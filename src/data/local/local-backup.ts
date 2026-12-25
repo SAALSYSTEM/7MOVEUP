@@ -1,7 +1,16 @@
 import { BACKUP_APP_ID, BACKUP_SCHEMA_VERSION, type BackupFile } from "@/data/backup";
 import { notifyDataChanged } from "@/data/events";
 import { normalizeBodySettings } from "@/domain/body";
-import type { BodyMeasurement, BodySettings, Exercise, Weekday, WorkoutPlan, WorkoutSession } from "@/domain/types";
+import type {
+  BodyMeasurement,
+  BodySettings,
+  Exercise,
+  Food,
+  FoodEntry,
+  Weekday,
+  WorkoutPlan,
+  WorkoutSession,
+} from "@/domain/types";
 
 import type { MoveUpDatabase } from "./db";
 import type { LocalRepositories } from "./local-repositories";
@@ -30,7 +39,7 @@ export function createLocalBackupService(db: MoveUpDatabase, repos: LocalReposit
   return {
     async exportCurrentProfile() {
       const profileId = await repos.currentProfileId();
-      const [profile, settings, customExercises, exerciseNotes, plans, sessions, bodySettings, measurements] =
+      const [profile, settings, customExercises, exerciseNotes, plans, sessions, bodySettings, measurements, foods, foodEntries, foodGoal] =
         await Promise.all([
           repos.profiles.getCurrent(),
           repos.settings.get(),
@@ -40,6 +49,9 @@ export function createLocalBackupService(db: MoveUpDatabase, repos: LocalReposit
           db.sessions.where("profileId").equals(profileId).toArray(),
           db.bodySettings.get(profileId),
           db.measurements.where("profileId").equals(profileId).toArray(),
+          db.foods.where("profileId").equals(profileId).toArray(),
+          db.foodEntries.where("profileId").equals(profileId).toArray(),
+          db.foodGoals.get(profileId),
         ]);
       return {
         app: BACKUP_APP_ID,
@@ -58,6 +70,9 @@ export function createLocalBackupService(db: MoveUpDatabase, repos: LocalReposit
         },
         bodySettings,
         measurements,
+        foods,
+        foodEntries,
+        foodGoal,
       };
     },
 
@@ -76,6 +91,9 @@ export function createLocalBackupService(db: MoveUpDatabase, repos: LocalReposit
           db.sessions,
           db.bodySettings,
           db.measurements,
+          db.foods,
+          db.foodEntries,
+          db.foodGoals,
           db.meta,
         ],
         async () => {
@@ -85,6 +103,9 @@ export function createLocalBackupService(db: MoveUpDatabase, repos: LocalReposit
           await db.sessions.where("profileId").equals(profileId).delete();
           await db.measurements.where("profileId").equals(profileId).delete();
           await db.bodySettings.delete(profileId);
+          await db.foods.where("profileId").equals(profileId).delete();
+          await db.foodEntries.where("profileId").equals(profileId).delete();
+          await db.foodGoals.delete(profileId);
 
           const current = await db.profiles.get(profileId);
           await db.profiles.put({
@@ -115,6 +136,9 @@ export function createLocalBackupService(db: MoveUpDatabase, repos: LocalReposit
             await db.bodySettings.put(settings);
           }
           await db.measurements.bulkPut(backup.measurements.map((m): BodyMeasurement => ({ ...m, profileId })));
+          await db.foods.bulkPut(backup.foods.map((f): Food => ({ ...f, profileId })));
+          await db.foodEntries.bulkPut(backup.foodEntries.map((e): FoodEntry => ({ ...e, profileId })));
+          if (backup.foodGoal) await db.foodGoals.put({ ...backup.foodGoal, profileId });
 
           // Die Daten entsprechen jetzt genau diesem Backup
           await db.meta.put({ key: LAST_BACKUP_KEY, value: backup.exportedAt });
@@ -130,7 +154,9 @@ export function createLocalBackupService(db: MoveUpDatabase, repos: LocalReposit
 
     async getBackupInfo() {
       const profileId = await repos.currentProfileId();
-      const [meta, sessions, plans, customExercises, notes, measurements, bodySettings] = await Promise.all([
+      // Einträge kommen täglich dazu: nur den ersten und letzten lesen statt alle
+      const entries = db.foodEntries.where("[profileId+updatedAt]").between([profileId, ""], [profileId, "\uffff"]);
+      const [meta, sessions, plans, customExercises, notes, measurements, bodySettings, foods, goal, firstEntry, lastEntry] = await Promise.all([
         db.meta.get(LAST_BACKUP_KEY),
         db.sessions.where("profileId").equals(profileId).toArray(),
         db.plans.where("profileId").equals(profileId).toArray(),
@@ -138,6 +164,10 @@ export function createLocalBackupService(db: MoveUpDatabase, repos: LocalReposit
         db.exerciseNotes.where("profileId").equals(profileId).toArray(),
         db.measurements.where("profileId").equals(profileId).toArray(),
         db.bodySettings.get(profileId),
+        db.foods.where("profileId").equals(profileId).toArray(),
+        db.foodGoals.get(profileId),
+        entries.clone().first(),
+        entries.clone().last(),
       ]);
       // Zeitpunkte eigener Daten (Einstellungen wie Ton/Sprache zählen nicht)
       const stamps: string[] = [
@@ -147,6 +177,8 @@ export function createLocalBackupService(db: MoveUpDatabase, repos: LocalReposit
         ...notes.map((n) => n.updatedAt),
         ...measurements.flatMap((m) => [m.createdAt, m.updatedAt]),
         ...(bodySettings ? [bodySettings.updatedAt] : []),
+        ...foods.flatMap((f) => [f.createdAt, f.updatedAt]),
+        ...[goal, firstEntry, lastEntry].flatMap((x) => (x ? [x.updatedAt] : [])),
       ].filter(Boolean);
       stamps.sort();
       return { lastBackupAt: meta?.value, firstDataAt: stamps[0], lastDataAt: stamps.at(-1) };

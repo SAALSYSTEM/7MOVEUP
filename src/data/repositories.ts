@@ -3,6 +3,11 @@ import type {
   BodySettings,
   Exercise,
   ExerciseNote,
+  Food,
+  FoodEntry,
+  FoodGoal,
+  FoodPortion,
+  Meal,
   PerformanceSnapshot,
   Profile,
   Settings,
@@ -89,4 +94,26 @@ export interface BodyRepository {
   getMeasurementYearRange(): Promise<{ first: number; last: number } | undefined>;
   saveMeasurement(input: MeasurementInput): Promise<BodyMeasurement>;
   deleteMeasurement(id: string): Promise<void>;
+}
+
+/** neues oder geändertes Lebensmittel bzw. Rezept; ohne `id` wird es angelegt */
+export type FoodInput = Pick<Food, "kind" | "source" | "name" | "base" | "per100"> &
+  Partial<Pick<Food, "id" | "piece" | "ingredients" | "portions">>;
+
+export interface FoodRepository {
+  /** eigene Liste: Lebensmittel, Rezepte und schon einmal Eingetragenes – zuletzt Benutztes zuerst */
+  getFoods(): Promise<Food[]>;
+  getFood(id: string): Promise<Food | undefined>;
+  /** speichert und übernimmt geänderte Werte in Rezepte mit dieser Zutat; vorhandene Tage bleiben unverändert */
+  saveFood(input: FoodInput): Promise<Food>;
+  /** entfernt es nur aus der eigenen Liste – Rezepte und Tage behalten ihre Kopie */
+  deleteFood(id: string): Promise<void>;
+  /** Einträge eines Zeitraums (Tage inklusive), älteste zuerst */
+  getEntries(from: string, to: string): Promise<FoodEntry[]>;
+  /** trägt ein und merkt sich Lebensmittel und Menge für das nächste Mal */
+  addEntries(date: string, meal: Meal, portions: FoodPortion[]): Promise<FoodEntry[]>;
+  updateEntry(id: string, patch: Pick<FoodPortion, "amount" | "unit" | "piece">): Promise<void>;
+  deleteEntries(ids: string[]): Promise<void>;
+  getGoal(): Promise<FoodGoal | undefined>;
+  saveGoal(goal: Pick<FoodGoal, "kcal" | "proteinG" | "fatPercent">): Promise<FoodGoal>;
 }

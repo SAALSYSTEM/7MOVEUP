@@ -5,6 +5,9 @@ import type {
   BodySettings,
   Exercise,
   ExerciseNote,
+  Food,
+  FoodEntry,
+  FoodGoal,
   Profile,
   Settings,
   WorkoutPlan,
@@ -23,6 +26,9 @@ export class MoveUpDatabase extends Dexie {
   sessions!: EntityTable<WorkoutSession, "id">;
   bodySettings!: EntityTable<BodySettings, "profileId">;
   measurements!: EntityTable<BodyMeasurement, "id">;
+  foods!: EntityTable<Food, "id">;
+  foodEntries!: EntityTable<FoodEntry, "id">;
+  foodGoals!: EntityTable<FoodGoal, "profileId">;
 
   constructor(name = "7moveup") {
     super(name);
@@ -39,6 +45,12 @@ export class MoveUpDatabase extends Dexie {
     this.version(2).stores({
       bodySettings: "profileId",
       measurements: "id, profileId, [profileId+date]",
+    });
+    // Version 3 (Essen): wieder nur neue Tabellen – auch ein Rückschritt auf eine ältere App-Version bleibt möglich.
+    this.version(3).stores({
+      foods: "id, profileId",
+      foodEntries: "id, profileId, [profileId+date], [profileId+updatedAt]",
+      foodGoals: "profileId",
     });
   }
 }

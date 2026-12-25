@@ -281,3 +281,81 @@ export type BodyMeasurement = {
   createdAt: string;
   updatedAt: string;
 };
+
+// ------------------------------------------------------------------ Essen
+
+export const MEALS = ["breakfast", "lunch", "dinner", "snacks"] as const;
+export type Meal = (typeof MEALS)[number];
+
+/** kcal sowie Eiweiß, Kohlenhydrate und Fett in Gramm */
+export type Nutrition = { kcal: number; protein: number; carbs: number; fat: number };
+
+/** Bezugsgröße der Nährwerte: je 100 g oder – bei Getränken – je 100 ml */
+export type FoodBase = "g" | "ml";
+
+export const PIECE_KINDS = ["piece", "slice", "tbsp", "tsp", "glass", "cup", "portion"] as const;
+export type PieceKind = (typeof PIECE_KINDS)[number];
+/** Zähleinheit mit Durchschnittsgewicht (g bzw. ml), z. B. 1 Paranuss ≈ 5 g oder 1 Scheibe Brot ≈ 50 g */
+export type Piece = { kind: PieceKind; weight: number };
+
+/**
+ * Menge eines Lebensmittels samt allem, was zum Rechnen nötig ist (Kopie der Werte zum Zeitpunkt der Eingabe).
+ * Deshalb bleiben alte Tage richtig, auch wenn das Lebensmittel später geändert oder gelöscht wird.
+ */
+export type FoodPortion = {
+  /** Food.id; fehlt bei Zutaten aus geteilten Rezepten */
+  foodId?: string;
+  name: string;
+  base: FoodBase;
+  per100: Nutrition;
+  piece?: Piece;
+  /** Anzahl Stücke oder Gramm bzw. Milliliter */
+  amount: number;
+  unit: "piece" | "base";
+};
+
+export type RecipeIngredient = FoodPortion & { id: string };
+
+/**
+ * Eigene Liste: selbst angelegte Lebensmittel, Rezepte und alles, was schon einmal eingetragen wurde.
+ * Ein Rezept hat Zutaten; `per100` und `piece` (= eine Portion) werden daraus beim Speichern berechnet.
+ */
+export type Food = {
+  id: string;
+  profileId: string;
+  kind: "food" | "recipe";
+  /** own = selbst angelegt oder geändert, bls = unverändert aus der Grunddatenbank */
+  source: "own" | "bls";
+  name: string;
+  base: FoodBase;
+  per100: Nutrition;
+  piece?: Piece;
+  ingredients?: RecipeIngredient[];
+  /** Rezept: ergibt so viele Portionen */
+  portions?: number;
+  /** zuletzt eingetragene Menge – Vorschlag für das nächste Mal */
+  lastAmount?: Pick<FoodPortion, "amount" | "unit">;
+  lastUsedAt?: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+/** Ein Eintrag im Tagebuch. */
+export type FoodEntry = FoodPortion & {
+  id: string;
+  profileId: string;
+  /** lokaler Tag yyyy-MM-dd */
+  date: string;
+  meal: Meal;
+  createdAt: string;
+  updatedAt: string;
+};
+
+/** Tagesziel: Kalorien höchstens, Eiweiß mindestens, Fett als Anteil. Kohlenhydrate sind der Rest. */
+export type FoodGoal = {
+  profileId: string;
+  kcal: number;
+  proteinG: number;
+  fatPercent: number;
+  updatedAt: string;
+};

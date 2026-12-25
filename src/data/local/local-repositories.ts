@@ -1,11 +1,15 @@
 import { planWeekdays } from "@/domain/measure-plans";
 import { defaultBodySettings, normalizeBodySettings } from "@/domain/body";
 import { sortMeasurements } from "@/domain/body-stats";
+import { updateIngredient } from "@/domain/food";
 import type {
   BodyMeasurement,
   BodySettings,
   Exercise,
   ExerciseNote,
+  Food,
+  FoodEntry,
+  FoodGoal,
   Language,
   PerformanceSnapshot,
   Profile,
@@ -17,12 +21,14 @@ import { notifyDataChanged } from "@/data/events";
 import type {
   BodyRepository,
   ExerciseRepository,
+  FoodRepository,
   PlanRepository,
   ProfileRepository,
   SettingsRepository,
   WorkoutRepository,
 } from "@/data/repositories";
 import { BUILT_IN_EXERCISES } from "@/data/seed";
+import { isBaseFoodId } from "@/data/seed/base-foods";
 import { createId } from "@/lib/id";
 
 import type { MoveUpDatabase } from "./db";
@@ -357,7 +363,113 @@ export function createLocalRepositories(db: MoveUpDatabase) {
     },
   };
 
-  return { currentProfileId, profiles, settings, exercises, plans, workouts, body };
+  /**
+   * Merkt sich Menge und Stückgewicht für das nächste Mal. Kommt das Lebensmittel aus der Grunddatenbank,
+   * steht es ab jetzt in der eigenen Liste. Läuft in der Transaktion des Aufrufers.
+   */
+  async function rememberFood(entry: FoodEntry) {
+    const { foodId, profileId, name, base, per100, piece, amount, unit, createdAt } = entry;
+    if (!foodId) return;
+    const known = await db.foods.get(foodId);
+    const last = { lastAmount: { amount, unit }, lastUsedAt: createdAt };
+    if (!known) {
+      if (!isBaseFoodId(foodId)) return;
+      await db.foods.put({ id: foodId, profileId, kind: "food", source: "bls", name, base, per100, piece, ...last, createdAt, updatedAt: createdAt });
+    } else if (known.profileId === profileId) {
+      // ältere Einträge zu korrigieren ändert den Vorschlag nicht
+      const newest = createdAt >= (known.lastUsedAt ?? "");
+      await db.foods.put({ ...known, piece: known.kind === "recipe" ? known.piece : (piece ?? known.piece), ...(newest ? last : {}) });
+    }
+  }
+
+  const food: FoodRepository = {
+    async getFoods() {
+      const profileId = await currentProfileId();
+      const all = await db.foods.where("profileId").equals(profileId).toArray();
+      const used = (f: Food) => f.lastUsedAt ?? f.updatedAt;
+      return all.sort((a, b) => used(b).localeCompare(used(a)) || a.name.localeCompare(b.name));
+    },
+    async getFood(id) {
+      const profileId = await currentProfileId();
+      const found = await db.foods.get(id);
+      return found?.profileId === profileId ? found : undefined;
+    },
+    async saveFood(input) {
+      const profileId = await currentProfileId();
+      const timestamp = now();
+      const next = await db.transaction("rw", db.foods, async () => {
+        const all = await db.foods.where("profileId").equals(profileId).toArray();
+        const existing = all.find((f) => f.id === input.id);
+        const saved: Food = {
+          ...input,
+          id: existing?.id ?? input.id ?? createId(),
+          profileId,
+          // ohne Stückgewicht ist ein Vorschlag in Stück sinnlos
+          lastAmount: existing?.lastAmount?.unit === "piece" && !input.piece ? undefined : existing?.lastAmount,
+          lastUsedAt: existing?.lastUsedAt,
+          createdAt: existing?.createdAt ?? timestamp,
+          updatedAt: timestamp,
+        };
+        await db.foods.put(saved);
+        const recipes = all.map((f) => updateIngredient(f, saved)).filter((f) => f !== undefined);
+        await db.foods.bulkPut(recipes.map((r) => ({ ...r, updatedAt: timestamp })));
+        return saved;
+      });
+      notifyDataChanged();
+      return next;
+    },
+    async deleteFood(id) {
+      if (!(await food.getFood(id))) return;
+      await db.foods.delete(id);
+      notifyDataChanged();
+    },
+    async getEntries(from, to) {
+      const profileId = await currentProfileId();
+      const entries = await db.foodEntries.where("[profileId+date]").between([profileId, from], [profileId, to], true, true).toArray();
+      return entries.sort((a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt));
+    },
+    async addEntries(date, meal, portions) {
+      const profileId = await currentProfileId();
+      const start = Date.now();
+      const entries = portions.map((portion, index): FoodEntry => {
+        // je Zeile 1 ms später: die Reihenfolge der Eingabe bleibt erhalten
+        const timestamp = new Date(start + index).toISOString();
+        return { ...portion, id: createId(), profileId, date, meal, createdAt: timestamp, updatedAt: timestamp };
+      });
+      await db.transaction("rw", db.foodEntries, db.foods, async () => {
+        await db.foodEntries.bulkPut(entries);
+        for (const entry of entries) await rememberFood(entry);
+      });
+      notifyDataChanged();
+      return entries;
+    },
+    async updateEntry(id, patch) {
+      const profileId = await currentProfileId();
+      const existing = await db.foodEntries.get(id);
+      if (existing?.profileId !== profileId) return;
+      const next: FoodEntry = { ...existing, ...patch, updatedAt: now() };
+      await db.transaction("rw", db.foodEntries, db.foods, async () => {
+        await db.foodEntries.put(next);
+        await rememberFood(next);
+      });
+      notifyDataChanged();
+    },
+    async deleteEntries(ids) {
+      await db.foodEntries.bulkDelete(ids);
+      notifyDataChanged();
+    },
+    async getGoal() {
+      return db.foodGoals.get(await currentProfileId());
+    },
+    async saveGoal(goal) {
+      const next: FoodGoal = { ...goal, profileId: await currentProfileId(), updatedAt: now() };
+      await db.foodGoals.put(next);
+      notifyDataChanged();
+      return next;
+    },
+  };
+
+  return { currentProfileId, profiles, settings, exercises, plans, workouts, body, food };
 }
 
 export type LocalRepositories = ReturnType<typeof createLocalRepositories>;

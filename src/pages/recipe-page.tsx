@@ -1,0 +1,226 @@
+import { Plus, Share2, Trash2 } from "lucide-react";
+import { useEffect, useId, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+
+import { useApp } from "@/app/app-context";
+import { AddFoodSheet } from "@/components/food/add-food-sheet";
+import { AmountSheet } from "@/components/food/amount-sheet";
+import { MACROS } from "@/components/food/macros";
+import { EmptyState, Page } from "@/components/layout/page";
+import { SubHeader } from "@/components/layout/sub-header";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { ConfirmSheet } from "@/components/ui/confirm-sheet";
+import { Input } from "@/components/ui/input";
+import { FieldError, Label } from "@/components/ui/label";
+import { Stepper } from "@/components/ui/stepper";
+import { useToast } from "@/components/ui/toast";
+import { foodRepository } from "@/data";
+import { portionNutrition, recipeValues, totalOf } from "@/domain/food";
+import type { Food, RecipeIngredient } from "@/domain/types";
+import { useShareFood } from "@/hooks/use-share-food";
+import { amountText, formatAmount } from "@/lib/food-format";
+import { createId } from "@/lib/id";
+import { cn } from "@/lib/utils";
+
+const LIST_PATH = "/food/items";
+
+/** Rezept anlegen oder ändern: Zutaten mit Menge, Werte pro Portion laufen mit. */
+export function RecipePage() {
+  const { recipeId = "new" } = useParams();
+  const isNew = recipeId === "new";
+  const { t, language } = useApp();
+  const navigate = useNavigate();
+  const toast = useToast();
+  const share = useShareFood();
+  const nameId = useId();
+
+  /** gespeicherter Stand (zum Teilen); fehlt bei einem neuen Rezept */
+  const [stored, setStored] = useState<Food>();
+  const [ready, setReady] = useState(isNew);
+  const [name, setName] = useState("");
+  const [ingredients, setIngredients] = useState<RecipeIngredient[]>([]);
+  const [portions, setPortions] = useState(1);
+  const [submitted, setSubmitted] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<{ ingredient: RecipeIngredient; open: boolean }>();
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  useEffect(() => {
+    if (isNew) return;
+    let cancelled = false;
+    void foodRepository.getFood(recipeId).then((food) => {
+      if (cancelled) return;
+      if (!food?.ingredients) {
+        navigate(LIST_PATH, { replace: true });
+        return;
+      }
+      setStored(food);
+      setName(food.name);
+      setIngredients(food.ingredients);
+      setPortions(food.portions ?? 1);
+      setReady(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [recipeId, isNew, navigate]);
+
+  if (!ready) return <Page withNav={false} />;
+
+  const number = (value: number) => formatAmount(value, language);
+  const values = recipeValues(ingredients, portions);
+  const perPortion = totalOf([{ name, amount: 1, unit: "piece", ...values }]);
+
+  const save = async () => {
+    setSubmitted(true);
+    if (!name.trim() || ingredients.length === 0) {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+    await foodRepository.saveFood({ id: stored?.id, kind: "recipe", source: "own", name: name.trim(), ingredients, ...values });
+    toast(t("common.saved"));
+    navigate(LIST_PATH, { replace: true });
+  };
+
+  return (
+    <Page withNav={false}>
+      <SubHeader
+        title={t(isNew ? "food.recipeNew" : "food.recipeEdit")}
+        fallback={LIST_PATH}
+        action={
+          stored && (
+            <Button variant="ghost" size="icon" onClick={() => void share(stored)} aria-label={t("food.share")}>
+              <Share2 size={19} aria-hidden />
+            </Button>
+          )
+        }
+      />
+
+      <div className="space-y-5">
+        <div>
+          <Label htmlFor={nameId}>{t("food.name")}</Label>
+          <Input id={nameId} value={name} maxLength={80} placeholder={t("food.recipeNamePlaceholder")} aria-invalid={submitted && !name.trim()} onChange={(e) => setName(e.target.value)} />
+          <FieldError>{submitted && !name.trim() && t("food.nameRequired")}</FieldError>
+        </div>
+
+        <section className="rounded-3xl border border-white/10 bg-[#101012] px-[18px] py-4">
+          <p className="tabular text-[34px] font-black leading-none tracking-[-0.03em]">
+            {number(perPortion.kcal)} <span className="text-[15px] font-semibold tracking-normal text-muted">{t("food.kcalPerPortion")}</span>
+          </p>
+          <dl className="mt-3.5 flex flex-wrap justify-between gap-3">
+            {MACROS.map((macro) => (
+              <div key={macro.key} className="flex flex-col-reverse">
+                <dt className="flex items-center gap-1.5 text-[13px] text-muted">
+                  <span className={cn("h-2 w-2 rounded-[3px]", macro.color)} aria-hidden />
+                  {t(macro.labelKey)}
+                </dt>
+                <dd className="tabular text-lg font-black">{number(perPortion[macro.key])} g</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+
+        <section>
+          <h2 className="mb-2 text-[13px] font-bold text-muted">{t("food.ingredients")}</h2>
+          {ingredients.length === 0 ? (
+            <EmptyState>{t("food.noIngredients")}</EmptyState>
+          ) : (
+            <Card className="divide-y divide-line">
+              {ingredients.map((ingredient) => {
+                const nutrition = portionNutrition(ingredient);
+                const amount = amountText(t, language, ingredient);
+                return (
+                  <div key={ingredient.id} className="flex min-h-[58px] items-center justify-between gap-3 py-1 pl-4 pr-2">
+                    <div className="min-w-0">
+                      <p className="text-[15px] font-bold leading-snug">{ingredient.name}</p>
+                      <p className="tabular mt-0.5 text-[13px] text-muted">
+                        {number(nutrition.kcal)} kcal, {number(nutrition.protein)} g {t("food.protein")}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setEditing({ ingredient, open: true })}
+                      aria-label={t("food.changeAmount", { name: ingredient.name, amount })}
+                      className="tabular h-11 min-w-[84px] shrink-0 rounded-xl border border-line bg-elevated px-3 text-sm font-bold active:scale-[0.98]"
+                    >
+                      {amount}
+                    </button>
+                  </div>
+                );
+              })}
+            </Card>
+          )}
+          <FieldError>{submitted && ingredients.length === 0 && t("food.ingredientsRequired")}</FieldError>
+          <Button variant="secondary" className="mt-2.5 w-full" onClick={() => setAdding(true)}>
+            <Plus size={17} strokeWidth={2.4} aria-hidden /> {t("food.addIngredient")}
+          </Button>
+        </section>
+
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-[15px] font-bold">{t(portions === 1 ? "food.yields.one" : "food.yields.other", { count: number(portions) })}</p>
+          <Stepper className="w-[170px] shrink-0" label={t("food.portions")} value={portions} min={1} max={50} onChange={(value) => setPortions(value ?? 1)} />
+        </div>
+
+        {stored && (
+          <Button variant="danger" className="w-full" onClick={() => setConfirmDelete(true)}>
+            <Trash2 size={16} aria-hidden /> {t("food.deleteRecipe")}
+          </Button>
+        )}
+      </div>
+
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-bg/95 px-4 pb-[calc(env(safe-area-inset-bottom)+14px)] pt-3 backdrop-blur-xl">
+        <div className="mx-auto max-w-2xl">
+          <Button size="lg" className="w-full" onClick={() => void save()}>
+            {t("common.save")}
+          </Button>
+        </div>
+      </div>
+
+      <AddFoodSheet
+        open={adding}
+        onClose={() => setAdding(false)}
+        title={name.trim() || t("food.recipeNew")}
+        description={t("food.whichIngredient")}
+        submitLabel={t("common.add")}
+        ingredientsOnly
+        onAdd={(portion) => {
+          const ingredient = { ...portion, id: createId() };
+          setIngredients((prev) => [...prev, ingredient]);
+          toast(t("food.ingredientAdded", { name: portion.name }), {
+            label: t("common.undo"),
+            onClick: () => setIngredients((prev) => prev.filter((i) => i.id !== ingredient.id)),
+          });
+        }}
+      />
+      <AmountSheet
+        open={Boolean(editing?.open)}
+        onClose={() => setEditing((prev) => prev && { ...prev, open: false })}
+        portion={editing?.ingredient}
+        submitLabel={t("food.apply")}
+        onSubmit={(portion) => {
+          if (!editing) return;
+          setIngredients((prev) => prev.map((i) => (i.id === editing.ingredient.id ? { ...portion, id: i.id } : i)));
+          setEditing({ ...editing, open: false });
+        }}
+        onDelete={() => {
+          if (!editing) return;
+          setIngredients((prev) => prev.filter((i) => i.id !== editing.ingredient.id));
+          setEditing({ ...editing, open: false });
+        }}
+        deleteLabel={t("food.removeIngredient")}
+      />
+      <ConfirmSheet
+        open={confirmDelete}
+        onClose={() => setConfirmDelete(false)}
+        title={t("food.deleteRecipe")}
+        description={t("food.deleteRecipeConfirm")}
+        confirmLabel={t("common.delete")}
+        destructive
+        onConfirm={() => {
+          if (stored) void foodRepository.deleteFood(stored.id).then(() => navigate(LIST_PATH, { replace: true }));
+        }}
+      />
+    </Page>
+  );
+}

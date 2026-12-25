@@ -1,6 +1,6 @@
 # 7MOVEUP
 
-Persönliche, mobile-first Fitness-PWA: Tagesmotivation → Training starten → Gewichte/Wiederholungen/Zeiten schnell protokollieren → Körperwerte erfassen → Fortschritt sehen.
+Persönliche, mobile-first Fitness-PWA: Tagesmotivation → Training starten → Gewichte/Wiederholungen/Zeiten schnell protokollieren → Körperwerte erfassen → Essen eintragen → Fortschritt sehen.
 Kein Account, kein Backend – alle Daten liegen lokal im Browser (IndexedDB) des jeweiligen Geräts.
 
 Aktueller Stand, Entscheidungen und nächste Schritte: [`PROJECT_STATE.md`](PROJECT_STATE.md) · Änderungen: [`CHANGELOG.md`](CHANGELOG.md)
@@ -48,11 +48,12 @@ src/
     training/     Kalender, Session-Karte, Timer, Pausen-Timer, Tabs Plan|Übungen
     body/         Körperwerte: Erfassung, Eingabefeld, Liniendiagramm (SVG)
     exercises/    Filter, Liste, Video-Embed
+    food/         Tagesübersicht, Mahlzeiten, Suche, Mengen, eigenes Lebensmittel, Teilen
   data/           Repository-Verträge, Backup-Schema, Seed, local/ (Dexie)
-  domain/         Typen + reine Logik (Tagesspruch, Progression, Kalender, Körperwerte, Statistik, Backup-Hinweis)
+  domain/         Typen + reine Logik (Tagesspruch, Progression, Kalender, Körperwerte, Statistik, Essen, Backup-Hinweis)
   hooks/          useData, useCountdown, useToday, useBodyData, useBackup
   i18n/           de.ts / en.ts
-  pages/          Heute, Kalender, Training, Plan-Editor, Session, Übungen, Fortschritt, Messwerte, Essen, Mehr
+  pages/          Heute, Kalender, Training, Plan-Editor, Session, Übungen, Fortschritt, Messwerte, Essen (Heute, Lebensmittel, Rezept, Ziel), Mehr
   services/       Session starten/abschließen, Töne/Vibration (iPhone-Besonderheiten: docs/PWA_NOTES.md)
 public/icons/     App-Icon, Favicon, Header-Icon (aus brand/)
 brand/            verbindliche Logo-Vorlage (1:1, nicht verändern)
@@ -68,7 +69,7 @@ Details zu Schichten, Datenmodell und Entscheidungen: [`docs/ARCHITECTURE.md`](d
 ```json
 {
   "app": "7MOVEUP",
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "exportedAt": "2026-10-04T…",
   "profile": {},
   "customExercises": [],
@@ -77,11 +78,18 @@ Details zu Schichten, Datenmodell und Entscheidungen: [`docs/ARCHITECTURE.md`](d
   "sessions": [],
   "settings": {},
   "bodySettings": {},
-  "measurements": []
+  "measurements": [],
+  "foods": [],
+  "foodEntries": [],
+  "foodGoal": {}
 }
 ```
 
-`settings` enthält Ton/Haptik, Einheit (`unitSystem`) und eigene Geräte (`customEquipment`). Import wird mit zod validiert, verlangt eine Bestätigung und ersetzt dann die lokalen Daten (inkl. Körperwerte). Dateien mit `schemaVersion: 1` werden weiterhin importiert; neuere Schema-Versionen werden abgelehnt.
+`settings` enthält Ton/Haptik, Einheit (`unitSystem`) und eigene Geräte (`customEquipment`). Import wird mit zod validiert, verlangt eine Bestätigung und ersetzt dann die lokalen Daten (inkl. Körperwerte und Essen). Dateien mit `schemaVersion: 1` und `2` werden weiterhin importiert; neuere Schema-Versionen werden abgelehnt.
+
+## Lebensmitteldaten
+
+Die Grunddatenbank ist ein Auszug aus: Max Rubner-Institut (2025): Bundeslebensmittelschlüssel (BLS), Version 4.0 – Deutsche Nährstoffdatenbank. Karlsruhe. DOI [10.25826/Data20251217-134202-0](https://doi.org/10.25826/Data20251217-134202-0), Lizenz [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.de). Änderungen: nur kcal, Eiweiß, Kohlenhydrate und Fett, Werte gerundet, Alltagsnamen und Stückgewichte ergänzt. Nicht vom Max Rubner-Institut herausgegeben.
 
 ## Deployment
 

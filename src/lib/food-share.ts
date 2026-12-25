@@ -1,0 +1,95 @@
+import { z } from "zod";
+
+import { nutritionSchema, pieceSchema } from "@/data/backup";
+import type { FoodInput } from "@/data/repositories";
+import { portionNutrition, recipeValues, totalOf } from "@/domain/food";
+import type { Food, FoodPortion, Language, Piece } from "@/domain/types";
+import { PIECE_KINDS } from "@/domain/types";
+import type { Translate } from "@/i18n";
+import { createId } from "@/lib/id";
+
+import { amountText, formatAmount } from "./food-format";
+
+/**
+ * Rezepte und Lebensmittel als normale Nachricht teilen (WhatsApp, Mail …): oben lesbar für alle, unten ein kurzer
+ * Code zum Übernehmen in 7MOVEUP. Alles steckt in der Nachricht selbst – kein Server, kein Konto.
+ */
+const CODE = /\[7MU1:([A-Za-z0-9+/=\s]+)\]/;
+
+// Kurzform, damit der Code in der Nachricht klein bleibt
+const compactItem = z.tuple([
+  z.string().trim().min(1).max(200),
+  z.enum(["g", "ml"]),
+  // kcal, Eiweiß, Kohlenhydrate, Fett je 100 g/ml
+  z.tuple([z.number(), z.number(), z.number(), z.number()]),
+  // Zähleinheit und Gewicht
+  z.tuple([z.enum(PIECE_KINDS), z.number()]).nullable(),
+]);
+const compactFood = z.object({
+  i: compactItem,
+  /** Rezept: Portionen und Zutaten mit Menge (Einheit p = Stück, b = g/ml) */
+  r: z.tuple([z.number().positive(), z.array(z.tuple([compactItem, z.number().nonnegative(), z.enum(["p", "b"])])).min(1)]).optional(),
+});
+type CompactItem = z.infer<typeof compactItem>;
+
+const round = (n: number, decimals = 1) => Math.round(n * 10 ** decimals) / 10 ** decimals;
+
+function pack(f: Pick<FoodPortion, "name" | "base" | "per100" | "piece">): CompactItem {
+  const { kcal, protein, carbs, fat } = f.per100;
+  return [f.name, f.base, [round(kcal), round(protein), round(carbs), round(fat)], f.piece ? [f.piece.kind, round(f.piece.weight)] : null];
+}
+
+function unpack([name, base, [kcal, protein, carbs, fat], piece]: CompactItem) {
+  return {
+    name,
+    base,
+    per100: nutritionSchema.parse({ kcal, protein, carbs, fat }),
+    piece: piece ? (pieceSchema.parse({ kind: piece[0], weight: piece[1] }) as Piece) : undefined,
+  };
+}
+
+function encode(food: Food): string {
+  const data: z.infer<typeof compactFood> = { i: pack(food) };
+  if (food.kind === "recipe" && food.ingredients) {
+    data.r = [food.portions ?? 1, food.ingredients.map((i) => [pack(i), i.amount, i.unit === "piece" ? "p" : "b"])];
+  }
+  const bytes = new TextEncoder().encode(JSON.stringify(data));
+  return `[7MU1:${btoa(String.fromCharCode(...bytes))}]`;
+}
+
+/** Liest ein Rezept oder Lebensmittel aus einer Nachricht. `undefined` = nichts Brauchbares gefunden. */
+export function readShared(text: string): FoodInput | undefined {
+  const code = CODE.exec(text)?.[1].replace(/\s/g, "");
+  if (!code) return undefined;
+  try {
+    const bytes = Uint8Array.from(atob(code), (c) => c.charCodeAt(0));
+    const data = compactFood.parse(JSON.parse(new TextDecoder().decode(bytes)));
+    const item = unpack(data.i);
+    if (!data.r) return { ...item, kind: "food", source: "own" };
+    const [portions, list] = data.r;
+    const ingredients = list.map(([i, amount, unit]) => {
+      const values = unpack(i);
+      return { ...values, id: createId(), amount, unit: unit === "p" && values.piece ? ("piece" as const) : ("base" as const) };
+    });
+    return { kind: "recipe", source: "own", name: item.name, ingredients, ...recipeValues(ingredients, portions) };
+  } catch {
+    return undefined;
+  }
+}
+
+/** Die Nachricht zum Verschicken */
+export function shareMessage(food: Food, t: Translate, language: Language): string {
+  const recipe = food.kind === "recipe" && food.ingredients;
+  const values = recipe ? totalOf([{ ...food, amount: 1, unit: "piece" }]) : portionNutrition({ ...food, amount: 100, unit: "base" });
+  const macros = [
+    `${formatAmount(values.kcal, language)} kcal`,
+    `${formatAmount(values.protein, language)} g ${t("food.protein")}`,
+    `${formatAmount(values.carbs, language)} g ${t("food.carbs")}`,
+    `${formatAmount(values.fat, language)} g ${t("food.fat")}`,
+  ].join(", ");
+  const per = recipe ? `1 ${t("food.piece.portion.one")}` : `100 ${food.base}`;
+  const lines = recipe ? ["", ...recipe.map((i) => `${amountText(t, language, i)} ${i.name}`)] : [];
+  const portions = food.portions ?? 1;
+  if (recipe && portions !== 1) lines.push("", t("food.yields.other", { count: formatAmount(portions, language, 1) }));
+  return [food.name, `${per}: ${macros}`, ...lines, "", t("food.shareHow"), encode(food)].join("\n");
+}
