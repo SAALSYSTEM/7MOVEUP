@@ -115,7 +115,7 @@ export interface FoodRepository {
   getEntries(from: string, to: string): Promise<FoodEntry[]>;
   /** trägt ein und merkt sich Lebensmittel und Menge für das nächste Mal */
   addEntries(date: string, meal: Meal, portions: FoodPortion[]): Promise<FoodEntry[]>;
-  updateEntry(id: string, patch: Pick<FoodPortion, "amount" | "unit" | "piece">): Promise<void>;
+  updateEntry(id: string, patch: Partial<Pick<FoodPortion, "name" | "amount" | "unit" | "piece">>): Promise<void>;
   deleteEntries(ids: string[]): Promise<void>;
   getGoal(): Promise<FoodGoal | undefined>;
   saveGoal(goal: Omit<FoodGoal, "profileId" | "updatedAt">): Promise<FoodGoal>;

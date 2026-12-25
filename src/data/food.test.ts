@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { backupReminder } from "@/domain/backup-reminder";
 import { findByBarcode, packOf, withBarcode } from "@/domain/barcode";
-import { portionNutrition, recipeValues, toPortion, totalOf } from "@/domain/food";
+import { foodLabel, portionNutrition, recipeValues, toPortion, totalOf } from "@/domain/food";
 import { EXTRA_NUTRIENTS, type FoodPortion, type Nutrition } from "@/domain/types";
 
 import { BACKUP_SCHEMA_VERSION, parseBackup } from "./backup";
@@ -83,6 +83,23 @@ describe("Eigene Lebensmittel und Rezepte", () => {
     expect(changed?.ingredients?.[1].name).toBe("Whey neu");
     const [entry] = await food.getEntries("2026-12-24", "2026-12-24");
     expect(portionNutrition(entry).kcal).toBeCloseTo(before);
+  });
+
+  it("neuer Name gilt in der Liste, in Rezepten und am geänderten Eintrag – andere Tage behalten ihren", async () => {
+    const { food } = freshDb("food-rename");
+    const own = await food.saveFood({ ...whey, brand: "ESN" });
+    const breakfast = await food.saveFood(recipe([skyr, toPortion(own)]));
+    await food.addEntries("2026-12-24", "breakfast", [toPortion(own)]);
+    const [entry] = await food.addEntries("2026-12-25", "breakfast", [toPortion(own)]);
+
+    // wie im Mengenfenster: erst das Lebensmittel, dann der Eintrag
+    const renamed = await food.saveFood({ ...own, name: "Whey Vanille" });
+    await food.updateEntry(entry.id, { name: foodLabel(renamed), amount: 2, unit: "piece" });
+
+    expect(await food.getFood(own.id)).toMatchObject({ name: "Whey Vanille", brand: "ESN", per100: whey.per100, piece: whey.piece, lastAmount: { amount: 2, unit: "piece" } });
+    expect((await food.getFood(breakfast.id))?.ingredients?.map((i) => i.name)).toEqual(["Skyr", "Whey Vanille, ESN"]);
+    const entries = await food.getEntries("2026-12-24", "2026-12-25");
+    expect(entries.map((e) => [e.name, e.amount])).toEqual([["Whey, ESN", 1], ["Whey Vanille, ESN", 2]]);
   });
 
   it("Löschen nimmt es nur aus der Liste – Tage und Rezepte behalten ihre Werte", async () => {

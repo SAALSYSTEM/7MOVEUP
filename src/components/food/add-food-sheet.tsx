@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import { foodRepository } from "@/data";
 import { loadBaseFoods, type BaseFood } from "@/data/seed/base-foods";
-import { packOf, withBarcode } from "@/domain/barcode";
+import { packOf } from "@/domain/barcode";
 import { foodLabel, portionNutrition, toPortion } from "@/domain/food";
 import { searchFoods, searchText } from "@/domain/food-search";
 import type { Food, FoodBarcode, FoodPortion } from "@/domain/types";
@@ -218,12 +218,11 @@ export function AddFoodSheet({ open, onClose, title, description, submitLabel, o
         open={open && choiceOpen}
         onClose={() => setChoiceOpen(false)}
         portion={choice?.portion}
+        food={choice?.food}
         pack={choice?.pack}
-        fixedPiece={choice?.food?.kind === "recipe"}
         submitLabel={submitLabel}
-        onSubmit={async (portion, packWeight) => {
+        onSubmit={(portion) => {
           setChoiceOpen(false);
-          if (packWeight && choice?.food && choice.pack) await foodRepository.saveFood(withBarcode(choice.food, { ...choice.pack, packWeight }));
           add(portion);
         }}
       />

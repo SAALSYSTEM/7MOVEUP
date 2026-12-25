@@ -18,13 +18,19 @@ import { Stepper } from "@/components/ui/stepper";
 import { useToast } from "@/components/ui/toast";
 import { foodRepository } from "@/data";
 import { checkPer100, portionNutrition, rawWeight, recipeValues, totalOf } from "@/domain/food";
-import type { Food, RecipeIngredient } from "@/domain/types";
+import type { Food, FoodPortion, RecipeIngredient } from "@/domain/types";
+import { useData } from "@/hooks/use-data";
 import { useShareFood } from "@/hooks/use-share-food";
 import { amountText, extraText, fiberSaltText, formatAmount } from "@/lib/food-format";
 import { createId } from "@/lib/id";
 import { cn } from "@/lib/utils";
 
 const LIST_PATH = "/food/items";
+
+/** Dasselbe Lebensmittel heißt im ganzen Rezept gleich, auch wenn es im Mengenfenster gerade umbenannt wurde. */
+function withName(ingredients: RecipeIngredient[], { foodId, name }: FoodPortion): RecipeIngredient[] {
+  return ingredients.map((i) => (foodId && i.foodId === foodId ? { ...i, name } : i));
+}
 
 /** Rezept anlegen oder ändern: Zutaten mit Menge, Werte pro Portion laufen mit. */
 export function RecipePage() {
@@ -48,6 +54,7 @@ export function RecipePage() {
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<{ ingredient: RecipeIngredient; open: boolean }>();
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const { data: foods } = useData(() => foodRepository.getFoods());
 
   useEffect(() => {
     if (isNew) return;
@@ -142,27 +149,26 @@ export function RecipePage() {
           {ingredients.length === 0 ? (
             <EmptyState>{t("food.noIngredients")}</EmptyState>
           ) : (
-            <Card className="divide-y divide-line">
+            <Card className="divide-y divide-line overflow-hidden">
               {ingredients.map((ingredient) => {
                 const nutrition = portionNutrition(ingredient);
-                const amount = amountText(t, language, ingredient);
                 return (
-                  <div key={ingredient.id} className="flex min-h-[58px] items-center justify-between gap-3 py-1 pl-4 pr-2">
-                    <div className="min-w-0">
-                      <p className="text-[15px] font-bold leading-snug">{ingredient.name}</p>
-                      <p className="tabular mt-0.5 text-[13px] text-muted">
+                  <button
+                    key={ingredient.id}
+                    type="button"
+                    onClick={() => setEditing({ ingredient, open: true })}
+                    className="flex min-h-[58px] w-full items-center justify-between gap-3 py-1 pl-4 pr-2 text-left active:bg-white/5"
+                  >
+                    <span className="min-w-0">
+                      <span className="block text-[15px] font-bold leading-snug">{ingredient.name}</span>
+                      <span className="tabular mt-0.5 block text-[13px] text-muted">
                         {number(nutrition.kcal)} kcal, {number(nutrition.protein)} g {t("food.protein")}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setEditing({ ingredient, open: true })}
-                      aria-label={t("food.changeAmount", { name: ingredient.name, amount })}
-                      className="tabular h-11 min-w-[84px] shrink-0 rounded-xl border border-line bg-elevated px-3 text-sm font-bold active:scale-[0.98]"
-                    >
-                      {amount}
-                    </button>
-                  </div>
+                      </span>
+                    </span>
+                    <span className="tabular flex h-11 min-w-[84px] shrink-0 items-center justify-center rounded-xl border border-line bg-elevated px-3 text-sm font-bold">
+                      {amountText(t, language, ingredient)}
+                    </span>
+                  </button>
                 );
               })}
             </Card>
@@ -217,7 +223,7 @@ export function RecipePage() {
         ingredientsOnly
         onAdd={(portion) => {
           const ingredient = { ...portion, id: createId() };
-          setIngredients((prev) => [...prev, ingredient]);
+          setIngredients((prev) => [...withName(prev, portion), ingredient]);
           toast(t("food.ingredientAdded", { name: portion.name }), {
             label: t("common.undo"),
             onClick: () => setIngredients((prev) => prev.filter((i) => i.id !== ingredient.id)),
@@ -228,10 +234,11 @@ export function RecipePage() {
         open={Boolean(editing?.open)}
         onClose={() => setEditing((prev) => prev && { ...prev, open: false })}
         portion={editing?.ingredient}
+        food={foods?.find((food) => food.id === editing?.ingredient.foodId)}
         submitLabel={t("food.apply")}
         onSubmit={(portion) => {
           if (!editing) return;
-          setIngredients((prev) => prev.map((i) => (i.id === editing.ingredient.id ? { ...portion, id: i.id } : i)));
+          setIngredients((prev) => withName(prev, portion).map((i) => (i.id === editing.ingredient.id ? { ...portion, id: i.id } : i)));
           setEditing({ ...editing, open: false });
         }}
         onDelete={() => {

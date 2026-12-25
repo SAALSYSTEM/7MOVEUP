@@ -146,13 +146,13 @@ export function FoodPage() {
         open={Boolean(editing?.open)}
         onClose={() => setEditing((prev) => prev && { ...prev, open: false })}
         portion={editing?.entry}
+        food={editedFood}
         pack={editedPack?.packWeight ? editedPack : undefined}
-        fixedPiece={editedFood?.kind === "recipe"}
         submitLabel={t("common.save")}
-        onSubmit={({ amount, unit, piece }) => {
+        onSubmit={({ name, amount, unit, piece }) => {
           if (!editing) return;
           setEditing({ ...editing, open: false });
-          void foodRepository.updateEntry(editing.entry.id, { amount, unit, piece });
+          void foodRepository.updateEntry(editing.entry.id, { name, amount, unit, piece });
         }}
         onDelete={() => editing && void remove(editing.entry)}
         deleteLabel={t("food.deleteEntry")}

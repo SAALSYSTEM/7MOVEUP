@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 type SheetProps = {
   open: boolean;
   onClose: () => void;
-  title: string;
+  title: ReactNode;
   description?: string;
   children: ReactNode;
   footer?: ReactNode;
@@ -84,7 +84,7 @@ export function Sheet({ open, onClose, title, description, children, footer, cla
           >
             <div className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-line" aria-hidden />
             <div className="flex items-start justify-between gap-3 px-5 pb-3 pt-3">
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
                 <h2 id={titleId} className="text-lg font-black tracking-tight">
                   {title}
                 </h2>

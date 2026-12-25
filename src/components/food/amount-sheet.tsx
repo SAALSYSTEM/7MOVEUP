@@ -1,14 +1,18 @@
-import { Trash2 } from "lucide-react";
+import { PenLine, Trash2 } from "lucide-react";
 import { useState } from "react";
 
 import { useApp } from "@/app/app-context";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { NumberField } from "@/components/ui/number-field";
 import { Segmented } from "@/components/ui/segmented";
 import { Sheet } from "@/components/ui/sheet";
 import { Stepper } from "@/components/ui/stepper";
-import { amountStep, portionNutrition, portionWeight } from "@/domain/food";
-import type { FoodBarcode, FoodPortion } from "@/domain/types";
+import { foodRepository } from "@/data";
+import { withBarcode } from "@/domain/barcode";
+import { amountStep, foodLabel, portionNutrition, portionWeight } from "@/domain/food";
+import type { Food, FoodBarcode, FoodPortion } from "@/domain/types";
+import { useOnce } from "@/hooks/use-once";
 import { fiberSaltText, formatAmount, pieceLabel } from "@/lib/food-format";
 import { cn } from "@/lib/utils";
 
@@ -24,37 +28,76 @@ const MAX_AMOUNT = 5000;
 
 type FormProps = {
   portion: FoodPortion;
+  /** neuer Name (ohne Marke); fehlt = bleibt, wie er ist */
+  name?: string;
   submitLabel: string;
-  /** `packWeight` nur, wenn die Packungsgröße hier nachgetragen wurde */
-  onSubmit: (portion: FoodPortion, packWeight?: number) => void;
+  onSubmit: (portion: FoodPortion) => void;
+  /** dasselbe Lebensmittel in der eigenen Liste: Ein neuer Name und eine nachgetragene Packungsgröße gelten auch dort */
+  food?: Food;
   /** Packung mit Barcode: ¼, ½ und ganz zum Antippen. Fehlt nur ihre Größe, lässt sie sich hier nachtragen. */
-  pack?: Pick<FoodBarcode, "packWeight">;
-  /** Rezept: eine Portion ergibt sich aus den Zutaten und ist hier nicht änderbar */
-  fixedPiece?: boolean;
+  pack?: FoodBarcode;
   onDelete?: () => void;
   deleteLabel?: string;
 };
 
-type AmountSheetProps = Omit<FormProps, "portion"> & { open: boolean; onClose: () => void; portion?: FoodPortion };
+type AmountSheetProps = Omit<FormProps, "portion" | "name"> & { open: boolean; onClose: () => void; portion?: FoodPortion };
 
-/** Menge wählen: in Stück, Scheiben, Löffeln oder in Gramm – die Nährwerte laufen mit. */
+/** Menge wählen: in Stück, Scheiben, Löffeln oder in Gramm – die Nährwerte laufen mit. Der Name lässt sich antippen und ändern. */
 export function AmountSheet({ open, onClose, portion, ...form }: AmountSheetProps) {
   const { t, language } = useApp();
+  /** Text im Namensfeld; fehlt = der Name wird nicht geändert */
+  const [name, setName] = useState<string>();
+
+  // bei jedem Öffnen frisch anfangen
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setName(undefined);
+  }
+
   if (!portion) return null;
+  const { food } = form;
+  const editing = name !== undefined;
+  const kcal = t("food.kcalPer100", { kcal: formatAmount(portion.per100.kcal, language), unit: portion.base });
   return (
     <Sheet
       open={open}
       onClose={onClose}
-      title={portion.name}
-      description={t("food.kcalPer100", { kcal: formatAmount(portion.per100.kcal, language), unit: portion.base })}
+      title={
+        editing ? (
+          <Input
+            aria-label={t("food.name")}
+            value={name}
+            placeholder={food?.name ?? portion.name}
+            maxLength={80}
+            autoFocus
+            autoComplete="off"
+            enterKeyHint="done"
+            // zum Ergänzen gleich ans Ende
+            onFocus={(e) => e.currentTarget.setSelectionRange(name.length, name.length)}
+            onChange={(e) => setName(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") e.currentTarget.blur();
+            }}
+          />
+        ) : (
+          <button type="button" onClick={() => setName(food?.name ?? portion.name)} className="-my-2 block py-2 pr-6 text-left">
+            {portion.name}
+            {/* ragt in den Rand rechts, damit der Stift nie allein in der nächsten Zeile steht */}
+            <PenLine size={16} role="img" aria-label={t("food.rename")} className="-mr-6 ml-2 inline align-[-2px] text-accent-light" />
+          </button>
+        )
+      }
+      description={editing && food?.brand ? `${food.brand} · ${kcal}` : kcal}
     >
-      <AmountForm portion={portion} {...form} />
+      <AmountForm portion={portion} name={name?.trim() || undefined} {...form} />
     </Sheet>
   );
 }
 
-function AmountForm({ portion, submitLabel, onSubmit, pack, fixedPiece, onDelete, deleteLabel }: FormProps) {
+function AmountForm({ portion, name, submitLabel, onSubmit, food, pack, onDelete, deleteLabel }: FormProps) {
   const { t, language } = useApp();
+  const { once } = useOnce();
   const [piece, setPiece] = useState(portion.piece);
   const [unit, setUnit] = useState(portion.unit);
   const [amount, setAmount] = useState<number | undefined>(portion.amount);
@@ -68,6 +111,15 @@ function AmountForm({ portion, submitLabel, onSubmit, pack, fixedPiece, onDelete
   const label = piece ? pieceLabel(t, piece.kind, 1) : t("food.piece.piece.one");
   const number = (value: number, decimals = 0) => formatAmount(value, language, decimals);
   const more = fiberSaltText(t, language, nutrition, 1);
+
+  const submit = () =>
+    once(async () => {
+      let own = food;
+      if (own && name && name !== own.name) own = { ...own, name };
+      if (own && pack && editPack && packWeight) own = withBarcode(own, { ...pack, packWeight });
+      if (own && own !== food) await foodRepository.saveFood(own);
+      onSubmit(name ? { ...current, name: foodLabel({ name, brand: food?.brand }) } : current);
+    });
 
   const switchUnit = (next: FoodPortion["unit"]) => {
     if (next === unit || !piece) return;
@@ -171,7 +223,8 @@ function AmountForm({ portion, submitLabel, onSubmit, pack, fixedPiece, onDelete
       </dl>
       {more && <p className="tabular -mt-1 px-1 text-[13px] text-muted">{more}</p>}
 
-      {!fixedPiece &&
+      {/* Rezept: eine Portion ergibt sich aus den Zutaten */}
+      {food?.kind !== "recipe" &&
         (editPiece ? (
           <NumberField
             decimal
@@ -197,7 +250,7 @@ function AmountForm({ portion, submitLabel, onSubmit, pack, fixedPiece, onDelete
           </div>
         ))}
 
-      <Button size="lg" onClick={() => onSubmit(current, editPack ? packWeight : undefined)} disabled={!amount}>
+      <Button size="lg" onClick={() => void submit()} disabled={!amount}>
         {submitLabel}
       </Button>
       {onDelete && (
