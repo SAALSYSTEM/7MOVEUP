@@ -2,6 +2,7 @@
  * Einziger Einstiegspunkt der UI in die Datenschicht.
  * Für Supabase später hier eine andere Implementierung einsetzen.
  */
+import { addMissingSugar } from "./local/add-sugar";
 import { db } from "./local/db";
 import { createLocalBackupService } from "./local/local-backup";
 import { createLocalRepositories } from "./local/local-repositories";
@@ -16,6 +17,15 @@ export const workoutRepository = local.workouts;
 export const bodyRepository = local.body;
 export const foodRepository = local.food;
 export const backupService = createLocalBackupService(db, local);
+
+/** Einmalig nach dem Update auf 1.10 – scheitert es (z. B. offline ohne Datei), folgt der nächste Versuch beim nächsten Start. */
+export async function completeFoodData() {
+  try {
+    await addMissingSugar(db);
+  } catch (error) {
+    console.warn(error);
+  }
+}
 
 /** Persistenten Speicher anfragen, damit der Browser IndexedDB nicht still räumt. */
 export async function requestPersistentStorage() {

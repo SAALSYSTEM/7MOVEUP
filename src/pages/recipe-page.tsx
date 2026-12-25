@@ -110,12 +110,15 @@ export function RecipePage() {
           </p>
           <dl className="mt-3.5 flex flex-wrap justify-between gap-3">
             {MACROS.map((macro) => (
-              <div key={macro.key} className="flex flex-col-reverse">
-                <dt className="flex items-center gap-1.5 text-[13px] text-muted">
+              <div key={macro.key} className="flex flex-col">
+                <dt className="order-2 flex items-center gap-1.5 text-[13px] text-muted">
                   <span className={cn("h-2 w-2 rounded-[3px]", macro.color)} aria-hidden />
                   {t(macro.labelKey)}
                 </dt>
-                <dd className="tabular text-lg font-black">{number(perPortion[macro.key])} g</dd>
+                <dd className="tabular order-1 text-lg font-black">{number(perPortion[macro.key])} g</dd>
+                {macro.key === "carbs" && perPortion.sugar !== undefined && (
+                  <dd className="tabular order-3 text-[13px] text-muted">{t("food.sugarOfCarbs", { value: number(perPortion.sugar) })}</dd>
+                )}
               </div>
             ))}
           </dl>

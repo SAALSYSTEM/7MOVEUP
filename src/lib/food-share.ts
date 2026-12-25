@@ -20,8 +20,8 @@ const CODE = /\[7MU1:([A-Za-z0-9+/=\s]+)\]/;
 const compactItem = z.tuple([
   z.string().trim().min(1).max(200),
   z.enum(["g", "ml"]),
-  // kcal, Eiweiß, Kohlenhydrate, Fett je 100 g/ml
-  z.tuple([z.number(), z.number(), z.number(), z.number()]),
+  // kcal, Eiweiß, Kohlenhydrate, Fett je 100 g/ml – und Zucker, wenn bekannt
+  z.tuple([z.number(), z.number(), z.number(), z.number(), z.number().optional()]),
   // Zähleinheit und Gewicht
   z.tuple([z.enum(PIECE_KINDS), z.number()]).nullable(),
 ]);
@@ -35,15 +35,17 @@ type CompactItem = z.infer<typeof compactItem>;
 const round = (n: number, decimals = 1) => Math.round(n * 10 ** decimals) / 10 ** decimals;
 
 function pack(f: Pick<FoodPortion, "name" | "base" | "per100" | "piece">): CompactItem {
-  const { kcal, protein, carbs, fat } = f.per100;
-  return [f.name, f.base, [round(kcal), round(protein), round(carbs), round(fat)], f.piece ? [f.piece.kind, round(f.piece.weight)] : null];
+  const { kcal, protein, carbs, fat, sugar } = f.per100;
+  const values: CompactItem[2] = [round(kcal), round(protein), round(carbs), round(fat)];
+  if (sugar !== undefined) values.push(round(sugar));
+  return [f.name, f.base, values, f.piece ? [f.piece.kind, round(f.piece.weight)] : null];
 }
 
-function unpack([name, base, [kcal, protein, carbs, fat], piece]: CompactItem) {
+function unpack([name, base, [kcal, protein, carbs, fat, sugar], piece]: CompactItem) {
   return {
     name,
     base,
-    per100: nutritionSchema.parse({ kcal, protein, carbs, fat }),
+    per100: nutritionSchema.parse({ kcal, protein, carbs, fat, ...(sugar === undefined ? {} : { sugar }) }),
     piece: piece ? (pieceSchema.parse({ kind: piece[0], weight: piece[1] }) as Piece) : undefined,
   };
 }
@@ -84,7 +86,7 @@ export function shareMessage(food: Food, t: Translate, language: Language): stri
   const macros = [
     `${formatAmount(values.kcal, language)} kcal`,
     `${formatAmount(values.protein, language)} g ${t("food.protein")}`,
-    `${formatAmount(values.carbs, language)} g ${t("food.carbs")}`,
+    `${formatAmount(values.carbs, language)} g ${t("food.carbs")}${values.sugar === undefined ? "" : ` (${t("food.sugarOfCarbs", { value: formatAmount(values.sugar, language) })})`}`,
     `${formatAmount(values.fat, language)} g ${t("food.fat")}`,
   ].join(", ");
   const per = recipe ? `1 ${t("food.piece.portion.one")}` : `100 ${food.base}`;

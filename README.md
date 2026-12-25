@@ -48,7 +48,7 @@ src/
     training/     Kalender, Session-Karte, Timer, Pausen-Timer, Tabs Plan|Übungen
     body/         Körperwerte: Erfassung, Eingabefeld, Liniendiagramm (SVG)
     exercises/    Filter, Liste, Video-Embed
-    food/         Tagesübersicht, Mahlzeiten, Suche, Mengen, eigenes Lebensmittel, Teilen
+    food/         Tagesübersicht, Mahlzeiten, Wasser, Suche, Mengen, eigenes Lebensmittel, Teilen
   data/           Repository-Verträge, Backup-Schema, Seed, local/ (Dexie)
   domain/         Typen + reine Logik (Tagesspruch, Progression, Kalender, Körperwerte, Statistik, Essen, Backup-Hinweis)
   hooks/          useData, useCountdown, useToday, useBodyData, useBackup
@@ -69,7 +69,7 @@ Details zu Schichten, Datenmodell und Entscheidungen: [`docs/ARCHITECTURE.md`](d
 ```json
 {
   "app": "7MOVEUP",
-  "schemaVersion": 3,
+  "schemaVersion": 4,
   "exportedAt": "2026-10-04T…",
   "profile": {},
   "customExercises": [],
@@ -81,15 +81,16 @@ Details zu Schichten, Datenmodell und Entscheidungen: [`docs/ARCHITECTURE.md`](d
   "measurements": [],
   "foods": [],
   "foodEntries": [],
-  "foodGoal": {}
+  "foodGoal": {},
+  "waterDays": []
 }
 ```
 
-`settings` enthält Ton/Haptik, Einheit (`unitSystem`) und eigene Geräte (`customEquipment`). Import wird mit zod validiert, verlangt eine Bestätigung und ersetzt dann die lokalen Daten (inkl. Körperwerte und Essen). Dateien mit `schemaVersion: 1` und `2` werden weiterhin importiert; neuere Schema-Versionen werden abgelehnt.
+`settings` enthält Ton/Haptik, Einheit (`unitSystem`) und eigene Geräte (`customEquipment`). Import wird mit zod validiert, verlangt eine Bestätigung und ersetzt dann die lokalen Daten (inkl. Körperwerte und Essen). Dateien mit `schemaVersion: 1` bis `3` werden weiterhin importiert; neuere Schema-Versionen werden abgelehnt.
 
 ## Lebensmitteldaten
 
-Die Grunddatenbank ist ein Auszug aus: Max Rubner-Institut (2025): Bundeslebensmittelschlüssel (BLS), Version 4.0 – Deutsche Nährstoffdatenbank. Karlsruhe. DOI [10.25826/Data20251217-134202-0](https://doi.org/10.25826/Data20251217-134202-0), Lizenz [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.de). Änderungen: nur kcal, Eiweiß, Kohlenhydrate und Fett, Werte gerundet, Alltagsnamen und Stückgewichte ergänzt. Nicht vom Max Rubner-Institut herausgegeben.
+Die Grunddatenbank ist ein Auszug aus: Max Rubner-Institut (2025): Bundeslebensmittelschlüssel (BLS), Version 4.0 – Deutsche Nährstoffdatenbank. Karlsruhe. DOI [10.25826/Data20251217-134202-0](https://doi.org/10.25826/Data20251217-134202-0), Lizenz [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.de). Änderungen: nur kcal, Eiweiß, Kohlenhydrate, Zucker und Fett, Werte gerundet, Alltagsnamen und Stückgewichte ergänzt. Nicht vom Max Rubner-Institut herausgegeben.
 
 ## Deployment
 
@@ -108,7 +109,7 @@ Die Grunddatenbank ist ein Auszug aus: Max Rubner-Institut (2025): Bundeslebensm
 3. Nach Freigabe: Feature-Branch per Fast-Forward nach `main`, Push → Cloudflare baut die Produktion.
 4. Danach eigener Commit „release: x.y.z“: Versionsnummer in `package.json` (erscheint unter Mehr) und CHANGELOG-Eintrag statt „Unveröffentlicht“.
 
-Die GitHub-Pages-Vorschau (`.github/workflows/deploy-pages.yml`) baut mit `BASE_PATH=/<repo>/` und ist nur eine Test-Spielwiese.
+Die GitHub-Pages-Vorschau (`.github/workflows/deploy-pages.yml`) baut mit `BASE_PATH=/<repo>/`, ist nur eine Test-Spielwiese und startet nur von Hand (vorher Pages im Repo einschalten).
 
 ## Status
 

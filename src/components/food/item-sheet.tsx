@@ -21,11 +21,17 @@ const KINDS: Record<FoodBase, PieceKind[]> = {
   ml: ["glass", "cup", "tbsp", "portion"],
 };
 const FIELDS = [
-  { key: "kcal", labelKey: "food.kcalField" },
-  { key: "protein", labelKey: "food.proteinField" },
-  { key: "carbs", labelKey: "food.carbsField" },
-  { key: "fat", labelKey: "food.fatField" },
+  { key: "kcal", labelKey: "food.kcalField", required: true },
+  { key: "protein", labelKey: "food.proteinField", required: true },
+  { key: "carbs", labelKey: "food.carbsField", required: true },
+  { key: "sugar", labelKey: "food.sugarField", required: false },
+  { key: "fat", labelKey: "food.fatField", required: true },
 ] as const;
+const PROBLEM_TEXT = {
+  kcal_too_high: "food.kcalTooHigh",
+  macros_too_high: "food.macrosTooHigh",
+  sugar_too_high: "food.sugarTooHigh",
+} as const;
 
 type FormProps = {
   /** vorhandenes Lebensmittel bearbeiten; fehlt = neu anlegen */
@@ -58,10 +64,10 @@ function ItemForm({ food, name: suggestedName = "", onSaved, onDeleted }: FormPr
   const [submitted, setSubmitted] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
-  const complete = FIELDS.every((field) => values[field.key] !== undefined);
+  const complete = FIELDS.every((field) => !field.required || values[field.key] !== undefined);
   const per100 = complete ? (values as Nutrition) : undefined;
   const problem = per100 && checkPer100(per100);
-  const impossible = problem === "kcal_too_high" || problem === "macros_too_high";
+  const impossible = problem && problem !== "kcal_mismatch" ? PROBLEM_TEXT[problem] : undefined;
 
   const save = async () => {
     setSubmitted(true);
@@ -103,12 +109,13 @@ function ItemForm({ food, name: suggestedName = "", onSaved, onDeleted }: FormPr
               decimal
               label={t(field.labelKey)}
               value={values[field.key]}
+              placeholder={field.required ? undefined : t("common.optional")}
               onChange={(value) => setValues((prev) => ({ ...prev, [field.key]: value }))}
             />
           ))}
         </div>
         {impossible ? (
-          <FieldError>{t(problem === "kcal_too_high" ? "food.kcalTooHigh" : "food.macrosTooHigh", { unit: base })}</FieldError>
+          <FieldError>{t(impossible, { unit: base })}</FieldError>
         ) : problem === "kcal_mismatch" && per100 ? (
           <p className="mt-2 text-xs font-medium leading-relaxed text-warning">{t("food.kcalMismatch", { kcal: formatAmount(kcalFromMacros(per100), language) })}</p>
         ) : (

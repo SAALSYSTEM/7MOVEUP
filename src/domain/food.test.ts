@@ -1,6 +1,22 @@
 import { describe, expect, it } from "vitest";
 
-import { checkPer100, dayBar, goalMacros, portionNutrition, recipeValues, suggestMeal, toPortion, totalOf, updateIngredient, usualAmount, withFoodValues } from "./food";
+import {
+  checkPer100,
+  dayBar,
+  goalMacros,
+  portionNutrition,
+  recipeValues,
+  sugarOf,
+  suggestMeal,
+  tapGlass,
+  toPortion,
+  totalOf,
+  updateIngredient,
+  usualAmount,
+  waterGlasses,
+  waterGoal,
+  withFoodValues,
+} from "./food";
 import type { Food, FoodEntry, FoodPortion, Meal } from "./types";
 
 const skyr: FoodPortion = { foodId: "bls-M710100", name: "Skyr", base: "g", per100: { kcal: 64, protein: 10.4, carbs: 3.7, fat: 0.2 }, amount: 250, unit: "base" };
@@ -68,6 +84,83 @@ describe("Rezepte", () => {
   });
 });
 
+describe("Zucker", () => {
+  const berries: FoodPortion = { name: "Heidelbeeren", base: "g", per100: { kcal: 61, protein: 0.7, carbs: 9.7, fat: 0.6, sugar: 9.7 }, amount: 200, unit: "base" };
+  const own: FoodPortion = { name: "Ohne Angabe", base: "g", per100: { kcal: 100, protein: 5, carbs: 10, fat: 4 }, amount: 100, unit: "base" };
+
+  it("rechnet mit der Menge mit und ändert Kalorien und Makros nicht", () => {
+    expect(portionNutrition(berries).sugar).toBeCloseTo(19.4);
+    expect(portionNutrition(own)).not.toHaveProperty("sugar");
+    const { sugar, ...rest } = totalOf([berries]);
+    expect(sugar).toBeCloseTo(19.4);
+    expect(rest).toEqual({ kcal: 122, protein: 1.4, carbs: 19.4, fat: 1.2 });
+  });
+
+  it("unbekannter Zucker wird nie als 0 ausgegeben", () => {
+    const list = (portions: FoodPortion[]) => recipeValues(portions.map((p, i) => ({ ...p, id: `i${i}` })), 1).per100;
+    expect(list([berries, own])).not.toHaveProperty("sugar");
+    expect(list([berries, berries]).sugar).toBeCloseTo(9.7);
+    expect(sugarOf([berries, own])).toEqual({ grams: 19.4, complete: false });
+    expect(sugarOf([berries])).toEqual({ grams: 19.4, complete: true });
+    expect(sugarOf([])).toEqual({ grams: 0, complete: true });
+  });
+});
+
+describe("Wasser", () => {
+  const goal = { waterMl: 2000, glassMl: 250 };
+
+  it("ohne eigene Angabe 2 Liter in Gläsern zu 250 ml", () => {
+    expect(waterGoal()).toEqual(goal);
+    expect(waterGoal({ glassMl: 200 })).toEqual({ waterMl: 2000, glassMl: 200 });
+  });
+
+  it("zeigt so viele Gläser, wie das Ziel braucht – danach steht immer ein leeres bereit", () => {
+    expect(waterGlasses(0, goal)).toEqual([0, 0, 0, 0, 0, 0, 0, 0]);
+    expect(waterGlasses(500, goal)).toEqual([1, 1, 0, 0, 0, 0, 0, 0]);
+    expect(waterGlasses(2000, goal)).toHaveLength(9);
+    expect(waterGlasses(2500, goal)).toHaveLength(11);
+    expect(waterGlasses(0, { waterMl: 2000, glassMl: 200 })).toHaveLength(10);
+    // Ziel geht nicht glatt auf
+    expect(waterGlasses(0, { waterMl: 2250, glassMl: 200 })).toHaveLength(12);
+  });
+
+  it("Antippen füllt bis zum Glas, ein volles Glas wird geleert", () => {
+    expect(tapGlass(0, 0, 250)).toBe(250);
+    expect(tapGlass(500, 2, 250)).toBe(750);
+    // vier Gläser auf einmal nachtragen
+    expect(tapGlass(0, 3, 250)).toBe(1000);
+    expect(tapGlass(750, 2, 250)).toBe(500);
+    expect(tapGlass(250, 0, 250)).toBe(0);
+  });
+
+  it("nach einem Wechsel der Glasgröße bleibt die Menge erhalten", () => {
+    // drei Gläser zu 200 ml sind zwei volle und ein halb volles Glas zu 250 ml
+    const glasses = waterGlasses(600, goal);
+    expect(glasses.slice(0, 2)).toEqual([1, 1]);
+    expect(glasses[2]).toBeCloseTo(0.4);
+    expect(tapGlass(600, 2, 250)).toBe(750);
+  });
+
+  it("jede Kombination lässt sich Glas für Glas füllen und wieder leeren", () => {
+    for (const waterMl of [500, 1500, 2250, 5000]) {
+      for (const glassMl of [100, 150, 200, 250, 300, 350, 500, 1000]) {
+        const target = { waterMl, glassMl };
+        let ml = 0;
+        for (let step = 1; step <= 12; step += 1) {
+          const next = waterGlasses(ml, target).findIndex((level) => level < 1);
+          expect(next).toBe(step - 1);
+          ml = tapGlass(ml, next, glassMl);
+          expect(ml).toBe(step * glassMl);
+        }
+        for (let step = 11; step >= 0; step -= 1) {
+          ml = tapGlass(ml, waterGlasses(ml, target).findLastIndex((level) => level === 1), glassMl);
+          expect(ml).toBe(step * glassMl);
+        }
+      }
+    }
+  });
+});
+
 describe("Ziel", () => {
   it("1800 kcal, 150 g Eiweiß, 30 % Fett → Kohlenhydrate ergeben sich", () => {
     const { grams, percent, possible } = goalMacros({ kcal: 1800, proteinG: 150, fatPercent: 30 });
@@ -98,6 +191,8 @@ describe("Eigene Werte prüfen", () => {
     expect(checkPer100({ kcal: 1640, protein: 78, carbs: 6.5, fat: 6 })).toBe("kcal_too_high");
     expect(checkPer100({ kcal: 392, protein: 78, carbs: 65, fat: 6 })).toBe("macros_too_high");
     expect(checkPer100({ kcal: 250, protein: 78, carbs: 6.5, fat: 6 })).toBe("kcal_mismatch");
+    expect(checkPer100({ kcal: 392, protein: 78, carbs: 6.5, fat: 6, sugar: 6.5 })).toBeUndefined();
+    expect(checkPer100({ kcal: 392, protein: 78, carbs: 6.5, fat: 6, sugar: 65 })).toBe("sugar_too_high");
     // reines Öl und kalorienfreie Getränke sind in Ordnung
     expect(checkPer100({ kcal: 900, protein: 0, carbs: 0, fat: 100 })).toBeUndefined();
     expect(checkPer100({ kcal: 0, protein: 0, carbs: 0, fat: 0 })).toBeUndefined();

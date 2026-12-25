@@ -115,5 +115,8 @@ export interface FoodRepository {
   updateEntry(id: string, patch: Pick<FoodPortion, "amount" | "unit" | "piece">): Promise<void>;
   deleteEntries(ids: string[]): Promise<void>;
   getGoal(): Promise<FoodGoal | undefined>;
-  saveGoal(goal: Pick<FoodGoal, "kcal" | "proteinG" | "fatPercent">): Promise<FoodGoal>;
+  saveGoal(goal: Omit<FoodGoal, "profileId" | "updatedAt">): Promise<FoodGoal>;
+  /** getrunkenes Wasser eines Tages in ml */
+  getWater(date: string): Promise<number>;
+  setWater(date: string, ml: number): Promise<void>;
 }

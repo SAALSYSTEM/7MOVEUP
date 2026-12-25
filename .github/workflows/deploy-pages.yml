@@ -1,10 +1,9 @@
-# Vorschau auf GitHub Pages: baut die App bei jedem Push auf main und veröffentlicht dist/.
-# Voraussetzung (einmalig): Settings → Pages → Build and deployment → Source: "GitHub Actions".
+# Vorschau auf GitHub Pages, nur von Hand zu starten (Actions → Run workflow). Die App selbst läuft über Cloudflare.
+# Voraussetzung (einmalig): Settings → Pages → Build and deployment → Source: "GitHub Actions". Ohne das schlägt
+# der Lauf fehl – deshalb startet er nicht mehr bei jedem Push auf main.
 name: Deploy Vorschau (GitHub Pages)
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:

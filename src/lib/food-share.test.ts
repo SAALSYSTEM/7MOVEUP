@@ -9,8 +9,8 @@ import { readShared, shareMessage } from "./food-share";
 const t = createTranslator("de");
 const stamp = "2026-12-25T08:00:00.000Z";
 const portions: FoodPortion[] = [
-  { foodId: "bls-M710100", name: "Skyr", base: "g", per100: { kcal: 64, protein: 10.4, carbs: 3.7, fat: 0.2 }, amount: 250, unit: "base" },
-  { foodId: "bls-H180100", name: "Paranuss", base: "g", per100: { kcal: 704, protein: 17, carbs: 2.8, fat: 68.1 }, piece: { kind: "piece", weight: 5 }, amount: 1, unit: "piece" },
+  { foodId: "bls-M710100", name: "Skyr", base: "g", per100: { kcal: 64, protein: 10.3, carbs: 3.2, fat: 0.8, sugar: 3.1 }, amount: 250, unit: "base" },
+  { foodId: "bls-H180100", name: "Paranuss", base: "g", per100: { kcal: 704, protein: 17, carbs: 2.8, fat: 68.1, sugar: 2.4 }, piece: { kind: "piece", weight: 5 }, amount: 1, unit: "piece" },
 ];
 const ingredients = portions.map((p, i) => ({ ...p, id: `i${i}` }));
 const recipe: Food = { id: "r", profileId: "p", kind: "recipe", source: "own", name: "Mein Frühstück", ingredients, ...recipeValues(ingredients, 1), createdAt: stamp, updatedAt: stamp };
@@ -21,7 +21,7 @@ const withCode = (data: unknown) => `Hallo [7MU1:${btoa(String.fromCharCode(...n
 describe("Teilen per Nachricht", () => {
   it("ist auch ohne App lesbar", () => {
     const message = shareMessage(recipe, t, "de");
-    expect(message).toContain("Mein Frühstück\n1 Portion: 195 kcal, 27 g Eiweiß");
+    expect(message).toContain("Mein Frühstück\n1 Portion: 195 kcal, 27 g Eiweiß, 8 g Kohlenhydrate (davon Zucker 8 g), 5 g Fett");
     expect(message).toContain("250 g Skyr\n1 Stück Paranuss");
     expect(message).toContain("Geteiltes übernehmen");
   });
@@ -30,6 +30,7 @@ describe("Teilen per Nachricht", () => {
     const shared = readShared(shareMessage(recipe, t, "de"));
     expect(shared).toMatchObject({ kind: "recipe", source: "own", name: "Mein Frühstück", portions: 1, piece: recipe.piece });
     expect(shared?.per100.kcal).toBeCloseTo(recipe.per100.kcal);
+    expect(shared?.per100.sugar).toBeCloseTo(recipe.per100.sugar!);
     expect(shared?.ingredients?.map(({ name, amount, unit, piece }) => ({ name, amount, unit, piece }))).toEqual(portions.map(({ name, amount, unit, piece }) => ({ name, amount, unit, piece })));
     expect(shared?.ingredients?.some((i) => i.foodId)).toBe(false);
   });
@@ -37,6 +38,12 @@ describe("Teilen per Nachricht", () => {
   it("Lebensmittel mit Umlauten, Anführungszeichen und Emoji", () => {
     const shared = readShared(`Schau mal:\n${shareMessage(whey, t, "de")}\nGesendet von meinem iPhone`);
     expect(shared).toEqual({ kind: "food", source: "own", name: whey.name, base: "g", per100: whey.per100, piece: whey.piece });
+  });
+
+  it("ohne Zuckerangabe steht auch keine in der Nachricht", () => {
+    const message = shareMessage(whey, t, "de");
+    expect(message).toContain("7 g Kohlenhydrate, 6 g Fett");
+    expect(readShared(message)?.per100).not.toHaveProperty("sugar");
   });
 
   it("verträgt umbrochene Nachrichten", () => {

@@ -287,8 +287,9 @@ export type BodyMeasurement = {
 export const MEALS = ["breakfast", "lunch", "dinner", "snacks"] as const;
 export type Meal = (typeof MEALS)[number];
 
-/** kcal sowie Eiweiß, Kohlenhydrate und Fett in Gramm */
-export type Nutrition = { kcal: number; protein: number; carbs: number; fat: number };
+/** kcal sowie Eiweiß, Kohlenhydrate und Fett in Gramm. Zucker ist ein Teil der Kohlenhydrate; fehlt = nicht bekannt. */
+export type Nutrition = { kcal: number; protein: number; carbs: number; fat: number; sugar?: number };
+export type Macros = Pick<Nutrition, "protein" | "carbs" | "fat">;
 
 /** Bezugsgröße der Nährwerte: je 100 g oder – bei Getränken – je 100 ml */
 export type FoodBase = "g" | "ml";
@@ -357,5 +358,11 @@ export type FoodGoal = {
   kcal: number;
   proteinG: number;
   fatPercent: number;
+  /** Trinkziel pro Tag und Größe eines Glases in ml; fehlt bei Zielen aus 1.9.0 → `waterGoal` */
+  waterMl?: number;
+  glassMl?: number;
   updatedAt: string;
 };
+
+/** Getrunkenes Wasser eines Tages. */
+export type WaterDay = { profileId: string; date: string; ml: number; updatedAt: string };

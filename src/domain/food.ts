@@ -1,4 +1,4 @@
-import { MEALS, type Food, type FoodEntry, type FoodGoal, type FoodPortion, type Meal, type Nutrition } from "./types";
+import { MEALS, type Food, type FoodEntry, type FoodGoal, type FoodPortion, type Macros, type Meal, type Nutrition } from "./types";
 
 /**
  * Rechenregeln für Essen – ohne Speicher und ohne Texte.
@@ -9,14 +9,17 @@ const KCAL_PER_G = { protein: 4, carbs: 4, fat: 9 } as const;
 export const EMPTY_NUTRITION: Nutrition = { kcal: 0, protein: 0, carbs: 0, fat: 0 };
 
 function scale(n: Nutrition, factor: number): Nutrition {
-  return { kcal: n.kcal * factor, protein: n.protein * factor, carbs: n.carbs * factor, fat: n.fat * factor };
+  const scaled = { kcal: n.kcal * factor, protein: n.protein * factor, carbs: n.carbs * factor, fat: n.fat * factor };
+  return n.sugar === undefined ? scaled : { ...scaled, sugar: n.sugar * factor };
 }
 
+/** Summe; Zucker nur, wenn er bei allen Teilen bekannt ist */
 export function sumNutrition(list: Nutrition[]): Nutrition {
-  return list.reduce(
-    (sum, n) => ({ kcal: sum.kcal + n.kcal, protein: sum.protein + n.protein, carbs: sum.carbs + n.carbs, fat: sum.fat + n.fat }),
+  const sum = list.reduce(
+    (acc, n) => ({ kcal: acc.kcal + n.kcal, protein: acc.protein + n.protein, carbs: acc.carbs + n.carbs, fat: acc.fat + n.fat }),
     EMPTY_NUTRITION,
   );
+  return list.some((n) => n.sugar === undefined) ? sum : { ...sum, sugar: list.reduce((acc, n) => acc + (n.sugar ?? 0), 0) };
 }
 
 /** Gewicht der Menge in g bzw. ml */
@@ -36,6 +39,12 @@ export function totalOf(portions: FoodPortion[]): Nutrition {
       return { ...n, kcal: Math.round(n.kcal) };
     }),
   );
+}
+
+/** Zucker eines Tages. `complete: false` = bei mindestens einem Eintrag unbekannt, `grams` ist dann das Minimum. */
+export function sugarOf(portions: FoodPortion[]): { grams: number; complete: boolean } {
+  const known = portions.map((p) => portionNutrition(p).sugar).filter((value) => value !== undefined);
+  return { grams: known.reduce((sum, value) => sum + value, 0), complete: known.length === portions.length };
 }
 
 // ------------------------------------------------------------------ Mengen
@@ -96,9 +105,9 @@ export const DEFAULT_GOAL: Pick<FoodGoal, "kcal" | "proteinG" | "fatPercent"> = 
 
 export type GoalMacros = {
   /** Gramm pro Tag */
-  grams: Omit<Nutrition, "kcal">;
+  grams: Macros;
   /** Anteile an den Kalorien, ergeben zusammen immer 100 */
-  percent: Omit<Nutrition, "kcal">;
+  percent: Macros;
   /** false: Eiweiß und Fett brauchen zusammen schon mehr als alle Kalorien */
   possible: boolean;
 };
@@ -116,7 +125,7 @@ export function goalMacros(goal: Pick<FoodGoal, "kcal" | "proteinG" | "fatPercen
 }
 
 /** Breiten des Tagesbalkens in Prozent des Kalorienziels: so voll wie gegessen, aufgeteilt nach Herkunft der Energie. */
-export function dayBar(total: Nutrition, goalKcal: number): Omit<Nutrition, "kcal"> {
+export function dayBar(total: Nutrition, goalKcal: number): Macros {
   const energy = { protein: total.protein * KCAL_PER_G.protein, carbs: total.carbs * KCAL_PER_G.carbs, fat: total.fat * KCAL_PER_G.fat };
   const sum = energy.protein + energy.carbs + energy.fat;
   if (sum <= 0) return { protein: 0, carbs: 0, fat: 0 };
@@ -124,23 +133,51 @@ export function dayBar(total: Nutrition, goalKcal: number): Omit<Nutrition, "kca
   return { protein: (energy.protein / sum) * filled, carbs: (energy.carbs / sum) * filled, fat: (energy.fat / sum) * filled };
 }
 
-// ------------------------------------------------------------------ Eingaben prüfen
+// ------------------------------------------------------------------ Wasser
 
-export type FoodValueProblem = "kcal_too_high" | "macros_too_high" | "kcal_mismatch";
+export const WATER_LIMITS = {
+  waterMl: { min: 500, max: 5000, step: 250 },
+  glassMl: { min: 100, max: 1000, step: 50 },
+} as const;
+
+/** Trinkziel und Glasgröße; ohne eigene Angabe 2 Liter und 250 ml */
+export function waterGoal(goal?: Pick<FoodGoal, "waterMl" | "glassMl">): { waterMl: number; glassMl: number } {
+  return { waterMl: goal?.waterMl ?? 2000, glassMl: goal?.glassMl ?? 250 };
+}
 
 /**
- * Tippfehler bei selbst eingetragenen Werten erkennen. `kcal_too_high` und `macros_too_high` sind unmöglich
- * (reines Fett hat 900 kcal), `kcal_mismatch` ist nur ein Hinweis: Alkohol und Ballaststoffe dürfen abweichen.
+ * Füllstand je Glas (0 bis 1). Es sind so viele Gläser, wie das Ziel braucht; ist es erreicht, steht immer noch
+ * ein leeres bereit. Gespeichert werden ml – nach einem Wechsel der Glasgröße kann ein Glas deshalb halb voll sein.
+ */
+export function waterGlasses(ml: number, { waterMl, glassMl }: { waterMl: number; glassMl: number }): number[] {
+  const count = Math.max(Math.ceil(waterMl / glassMl), Math.floor(ml / glassMl) + 1);
+  return Array.from({ length: count }, (_, index) => Math.min(1, Math.max(0, ml / glassMl - index)));
+}
+
+/** Antippen füllt bis zu diesem Glas; ein volles Glas wird geleert, ebenso alle danach. */
+export function tapGlass(ml: number, index: number, glassMl: number): number {
+  const full = ml >= (index + 1) * glassMl;
+  return full ? index * glassMl : (index + 1) * glassMl;
+}
+
+// ------------------------------------------------------------------ Eingaben prüfen
+
+export type FoodValueProblem = "kcal_too_high" | "macros_too_high" | "sugar_too_high" | "kcal_mismatch";
+
+/**
+ * Tippfehler bei selbst eingetragenen Werten erkennen. Die ersten drei sind unmöglich (reines Fett hat 900 kcal,
+ * Zucker ist ein Teil der Kohlenhydrate), `kcal_mismatch` ist nur ein Hinweis: Alkohol und Ballaststoffe dürfen abweichen.
  */
 export function checkPer100(n: Nutrition): FoodValueProblem | undefined {
   if (n.kcal > 900) return "kcal_too_high";
   // etwas Luft: Angaben auf Packungen sind einzeln gerundet
   if (n.protein + n.carbs + n.fat > 101) return "macros_too_high";
+  if (n.sugar !== undefined && n.sugar > n.carbs) return "sugar_too_high";
   const expected = kcalFromMacros(n);
   return Math.abs(n.kcal - expected) > Math.max(25, expected * 0.2) ? "kcal_mismatch" : undefined;
 }
 
-export function kcalFromMacros(n: Omit<Nutrition, "kcal">): number {
+export function kcalFromMacros(n: Macros): number {
   return Math.round(n.protein * KCAL_PER_G.protein + n.carbs * KCAL_PER_G.carbs + n.fat * KCAL_PER_G.fat);
 }
 

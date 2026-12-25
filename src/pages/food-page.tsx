@@ -8,12 +8,13 @@ import { AmountSheet } from "@/components/food/amount-sheet";
 import { DaySummary } from "@/components/food/day-summary";
 import { FoodTabs } from "@/components/food/food-tabs";
 import { MealCard } from "@/components/food/meal-card";
+import { WaterCard } from "@/components/food/water-card";
 import { AppHeader, PageTitle } from "@/components/layout/app-header";
 import { Page } from "@/components/layout/page";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { foodRepository } from "@/data";
-import { suggestMeal, totalOf, withFoodValues } from "@/domain/food";
+import { sugarOf, suggestMeal, totalOf, withFoodValues } from "@/domain/food";
 import { MEALS, type FoodEntry, type FoodPortion, type Meal } from "@/domain/types";
 import { useData } from "@/hooks/use-data";
 import { useToday } from "@/hooks/use-today";
@@ -23,7 +24,7 @@ import { likeDayText, shortDate } from "@/lib/food-format";
 /** So weit zurück wird für „Wie gestern“ geschaut. */
 const LOOKBACK_DAYS = 14;
 
-/** Essen · Heute: Tagesübersicht und eine Zeile je Mahlzeit. */
+/** Essen · Heute: Tagesübersicht, eine Zeile je Mahlzeit und das Wasser. */
 export function FoodPage() {
   const { t, language } = useApp();
   const toast = useToast();
@@ -35,12 +36,13 @@ export function FoodPage() {
   const [editing, setEditing] = useState<{ entry: FoodEntry; open: boolean }>();
 
   const { data } = useData(async () => {
-    const [entries, foods, goal] = await Promise.all([
+    const [entries, foods, goal, water] = await Promise.all([
       foodRepository.getEntries(localDateKey(subDays(parseDateKey(date), LOOKBACK_DAYS)), date),
       foodRepository.getFoods(),
       foodRepository.getGoal(),
+      foodRepository.getWater(date),
     ]);
-    return { date, entries, foods: new Map(foods.map((food) => [food.id, food])), goal };
+    return { date, entries, foods: new Map(foods.map((food) => [food.id, food])), goal, water };
   }, [date]);
 
   const step = (days: number) => {
@@ -104,7 +106,7 @@ export function FoodPage() {
 
       {data && (
         <div className="space-y-2.5">
-          <DaySummary total={totalOf(dayEntries)} goal={data.goal} />
+          <DaySummary total={totalOf(dayEntries)} sugar={sugarOf(dayEntries)} goal={data.goal} />
           {MEALS.map((meal) => (
             <MealCard
               // je Tag neu: aufgeklappt bleibt nichts vom vorigen Tag
@@ -124,6 +126,7 @@ export function FoodPage() {
               }
             />
           ))}
+          <WaterCard ml={data.water} goal={data.goal} onChange={(ml) => void foodRepository.setWater(data.date, ml)} />
         </div>
       )}
 

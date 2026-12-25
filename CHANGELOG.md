@@ -2,6 +2,15 @@
 
 Alle nennenswerten Änderungen an 7MOVEUP. Neueste oben.
 
+## Unveröffentlicht
+
+- **Wasser:** Kachel unter den Mahlzeiten mit Gläsern. Antippen füllt ein Glas, mehrere lassen sich auf einmal nachtragen, ein volles Glas antippen leert es wieder. Ist das Ziel erreicht, steht immer noch ein leeres Glas bereit. Jeder Tag hat seine eigene Menge.
+- **Trinkziel und Glasgröße** stehen unter „Ziel“ (Standard 2 Liter, Glas 250 ml; in Schritten von 50 ml, also auch 200 ml). Ändert sich die Glasgröße, bleibt die getrunkene Menge gleich.
+- **Zucker:** „davon Zucker“ im Mengenfenster, im Rezept und am Tag, beim eigenen Lebensmittel als freiwilliges Feld und beim Teilen. Kalorien und Makros ändern sich nicht, Zucker war in den Kohlenhydraten schon enthalten. Fehlt die Angabe bei einem Eintrag, steht am Tag „min.“ statt einer falschen Summe.
+- **Bereits Eingetragenes:** Lebensmittel, Rezepte und Tage aus der Grunddatenbank bekommen den Zucker beim ersten Start nach dem Update automatisch ergänzt. Selbst angelegte und selbst korrigierte Werte bleiben unangetastet.
+- **Datenbank Version 4, Backup-Format 4:** eine neue Tabelle (Wasser) und neue freiwillige Felder. Ältere Backups bleiben importierbar; ein neues Backup lässt sich in 1.9.0 und älter nicht importieren.
+- **GitHub Pages:** Die ungenutzte Zweitvorschau startet nicht mehr bei jedem Push auf `main` (sie schlug jedes Mal fehl und verschickte Mails), nur noch von Hand. Die App läuft unverändert über Cloudflare.
+
 ## 1.9.0 – 2026-12-25
 
 - **Essen ist da:** Der Bereich „Essen“ ersetzt den Platzhalter. **Heute** zeigt, wie viele Kalorien noch übrig sind, den Stand von Eiweiß, Kohlenhydraten und Fett und eine Zeile je Mahlzeit (Frühstück, Mittagessen, Abendessen, Snacks). Antippen klappt die Einträge auf; dort lässt sich die Menge ändern oder der Eintrag löschen. Mit den Pfeilen geht es zu anderen Tagen, auch zum Nachtragen.

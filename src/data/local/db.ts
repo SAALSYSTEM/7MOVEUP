@@ -10,6 +10,7 @@ import type {
   FoodGoal,
   Profile,
   Settings,
+  WaterDay,
   WorkoutPlan,
   WorkoutSession,
 } from "@/domain/types";
@@ -29,6 +30,7 @@ export class MoveUpDatabase extends Dexie {
   foods!: EntityTable<Food, "id">;
   foodEntries!: EntityTable<FoodEntry, "id">;
   foodGoals!: EntityTable<FoodGoal, "profileId">;
+  waterDays!: Dexie.Table<WaterDay, [string, string]>;
 
   constructor(name = "7moveup") {
     super(name);
@@ -51,6 +53,10 @@ export class MoveUpDatabase extends Dexie {
       foods: "id, profileId",
       foodEntries: "id, profileId, [profileId+date], [profileId+updatedAt]",
       foodGoals: "profileId",
+    });
+    // Version 4 (Wasser): eine neue Tabelle, ein Datensatz je Tag.
+    this.version(4).stores({
+      waterDays: "[profileId+date], profileId, [profileId+updatedAt]",
     });
   }
 }

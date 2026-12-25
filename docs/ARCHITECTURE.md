@@ -33,13 +33,13 @@ IndexedDB speichert:
 - Satzdaten/Zeiten
 - Kalenderzuordnung
 - Körperwerte (Messwert-Einstellungen, Messungen)
-- Essen (eigene Lebensmittel und Rezepte, Einträge, Ziel)
+- Essen (eigene Lebensmittel und Rezepte, Einträge, Ziel, Wasser)
 
 Keine Blob-Videos in V1.
 
 ## Backup
 
-Ein Export enthält nur den aktuellen Nutzer. Format versioniert mit `schemaVersion` (aktuell 3; Version 1 und 2 werden weiterhin importiert).
+Ein Export enthält nur den aktuellen Nutzer. Format versioniert mit `schemaVersion` (aktuell 4; Version 1 bis 3 werden weiterhin importiert).
 
 ## Supabase später
 
@@ -64,9 +64,9 @@ Die UI soll von lokalen Details entkoppelt sein. Später können Repository-Impl
 
 Die UI importiert nie Dexie. Repositories melden Schreibvorgänge über `src/data/events.ts`; `useData()` lädt daraufhin neu. Eine Supabase-Implementierung muss nur dieselben Interfaces erfüllen und nach Schreibvorgängen `notifyDataChanged()` aufrufen.
 
-### IndexedDB-Tabellen (Dexie, DB `7moveup`, Version 3)
+### IndexedDB-Tabellen (Dexie, DB `7moveup`, Version 4)
 
-`meta` (aktuelles Profil, letztes Backup), `profiles`, `settings`, `customExercises`, `exerciseNotes` (`[profileId+exerciseId]`), `plans`, `sessions`; seit Version 2 zusätzlich `bodySettings` und `measurements` (`[profileId+date]`), seit Version 3 `foods`, `foodEntries` (`[profileId+date]`, `[profileId+updatedAt]`) und `foodGoals`. Schema-Änderungen nur additiv.
+`meta` (aktuelles Profil, letztes Backup), `profiles`, `settings`, `customExercises`, `exerciseNotes` (`[profileId+exerciseId]`), `plans`, `sessions`; seit Version 2 zusätzlich `bodySettings` und `measurements` (`[profileId+date]`), seit Version 3 `foods`, `foodEntries` (`[profileId+date]`, `[profileId+updatedAt]`) und `foodGoals`, seit Version 4 `waterDays` (`[profileId+date]`). Schema-Änderungen nur additiv.
 Built-in-Übungen liegen nicht in der DB, sondern kommen aus den Seed-Dateien – so können spätere Seed-Updates ohne Migration ausgeliefert werden.
 
 ### Entscheidungen

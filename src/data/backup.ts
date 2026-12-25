@@ -7,9 +7,10 @@ export const BACKUP_APP_ID = "7MOVEUP";
  * 1 = V1 (Profil, Übungen, Notizen, Pläne, Trainings, Einstellungen)
  * 2 = + Körperwerte (Messungen, Messwert-Auswahl, Messtage) und Einheiten-Einstellung.
  * 3 = + Essen (eigene Lebensmittel, Rezepte, Einträge, Ziel).
+ * 4 = + Wasser und Zucker.
  * Ältere Dateien bleiben importierbar: die neuen Felder sind optional.
  */
-export const BACKUP_SCHEMA_VERSION = 3;
+export const BACKUP_SCHEMA_VERSION = 4;
 
 const isoDate = z.string().min(1);
 
@@ -173,7 +174,7 @@ const measurementSchema = z.object({
 });
 
 const amount = z.number().finite().nonnegative();
-export const nutritionSchema = z.object({ kcal: amount, protein: amount, carbs: amount, fat: amount });
+export const nutritionSchema = z.object({ kcal: amount, protein: amount, carbs: amount, fat: amount, sugar: amount.optional() });
 export const pieceSchema = z.object({ kind: z.enum(PIECE_KINDS), weight: z.number().finite().positive() });
 
 const portionSchema = z.object({
@@ -217,6 +218,15 @@ const foodGoalSchema = z.object({
   kcal: z.number().finite().positive(),
   proteinG: amount,
   fatPercent: amount,
+  waterMl: z.number().finite().positive().optional(),
+  glassMl: z.number().finite().positive().optional(),
+  updatedAt: isoDate,
+});
+
+const waterDaySchema = z.object({
+  profileId: z.string().optional(),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  ml: amount,
   updatedAt: isoDate,
 });
 
@@ -244,6 +254,8 @@ export const backupSchema = z.object({
   foods: z.array(foodSchema).default([]),
   foodEntries: z.array(foodEntrySchema).default([]),
   foodGoal: foodGoalSchema.optional(),
+  // ab Version 4
+  waterDays: z.array(waterDaySchema).default([]),
 });
 
 export type BackupFile = z.infer<typeof backupSchema>;
@@ -258,7 +270,7 @@ export type BackupParseResult = { ok: true; backup: BackupFile } | { ok: false; 
 
 /**
  * Migrationen älterer Schema-Versionen landen hier.
- * 1 → 2 → 3: nichts umzubauen, Körperwerte bzw. Essen fehlen einfach (Standardwerte greifen).
+ * 1 → 2 → 3 → 4: nichts umzubauen, Körperwerte, Essen bzw. Wasser fehlen einfach (Standardwerte greifen).
  * Neuere Dateien werden abgelehnt statt still Daten zu verlieren.
  */
 function migrate(raw: Record<string, unknown>): Record<string, unknown> {

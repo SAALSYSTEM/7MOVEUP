@@ -26,6 +26,14 @@ describe("Grunddatenbank", () => {
     expect(de.filter((f) => f.piece && !(f.piece.weight > 0))).toEqual([]);
   });
 
+  it("Zucker ist ein Teil der Kohlenhydrate und bei allen Alltagslebensmitteln bekannt", () => {
+    expect(de.filter((f) => f.per100.sugar !== undefined && f.per100.sugar > f.per100.carbs)).toEqual([]);
+    const everyday = new Set(EVERYDAY_FOODS.map(([code]) => `bls-${code}`));
+    expect(de.filter((f) => everyday.has(f.id) && f.per100.sugar === undefined)).toEqual([]);
+    expect(de.filter((f) => f.per100.sugar === undefined)).toHaveLength(32);
+    expect(de.find((f) => f.name === "Zucker")?.per100).toMatchObject({ carbs: 100, sugar: 100 });
+  });
+
   it("Getränke zählen in Millilitern, der Rest in Gramm", () => {
     const base = (name: string) => de.find((f) => f.name === name)?.base;
     expect(["Milch 1,5 %", "Kaffee, schwarz", "Orangensaft", "Bier (Pils)", "Haferdrink, ungesüßt"].map(base)).toEqual(["ml", "ml", "ml", "ml", "ml"]);

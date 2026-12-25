@@ -467,6 +467,15 @@ export function createLocalRepositories(db: MoveUpDatabase) {
       notifyDataChanged();
       return next;
     },
+    async getWater(date) {
+      return (await db.waterDays.get([await currentProfileId(), date]))?.ml ?? 0;
+    },
+    async setWater(date, ml) {
+      const profileId = await currentProfileId();
+      if (ml > 0) await db.waterDays.put({ profileId, date, ml, updatedAt: now() });
+      else await db.waterDays.delete([profileId, date]);
+      notifyDataChanged();
+    },
   };
 
   return { currentProfileId, profiles, settings, exercises, plans, workouts, body, food };

@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
-import { profileRepository, requestPersistentStorage, settingsRepository } from "@/data";
+import { completeFoodData, profileRepository, requestPersistentStorage, settingsRepository } from "@/data";
 import { subscribeDataChanges } from "@/data/events";
 import type { Language, Profile, Settings } from "@/domain/types";
 import { createTranslator, type Translate } from "@/i18n";
@@ -38,6 +38,7 @@ export function AppProvider({ children, fallback }: { children: ReactNode; fallb
         });
     void load();
     void requestPersistentStorage();
+    void completeFoodData();
     const unsubscribe = subscribeDataChanges(() => void load());
     return () => {
       cancelled = true;

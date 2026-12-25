@@ -101,7 +101,13 @@ function AmountForm({ portion, submitLabel, onSubmit, fixedPiece, onDelete, dele
       <dl className="grid grid-cols-2 gap-2">
         <Tile label={t("food.kcal")} value={number(nutrition.kcal)} />
         {MACROS.map((macro) => (
-          <Tile key={macro.key} label={t(macro.labelKey)} value={`${number(nutrition[macro.key], 1)} g`} color={macro.color} />
+          <Tile
+            key={macro.key}
+            label={t(macro.labelKey)}
+            value={`${number(nutrition[macro.key], 1)} g`}
+            color={macro.color}
+            detail={macro.key === "carbs" && nutrition.sugar !== undefined ? t("food.sugarOfCarbs", { value: number(nutrition.sugar, 1) }) : undefined}
+          />
         ))}
       </dl>
 
@@ -143,7 +149,7 @@ function AmountForm({ portion, submitLabel, onSubmit, fixedPiece, onDelete, dele
   );
 }
 
-function Tile({ label, value, color }: { label: string; value: string; color?: string }) {
+function Tile({ label, value, color, detail }: { label: string; value: string; color?: string; detail?: string }) {
   return (
     <div className="rounded-[14px] bg-elevated px-3.5 pb-3 pt-2.5">
       <dt className="flex items-center gap-1.5 text-[13px] font-semibold text-muted">
@@ -151,6 +157,7 @@ function Tile({ label, value, color }: { label: string; value: string; color?: s
         {label}
       </dt>
       <dd className="tabular mt-0.5 text-xl font-black">{value}</dd>
+      {detail && <dd className="tabular mt-0.5 text-[13px] text-muted">{detail}</dd>}
     </div>
   );
 }

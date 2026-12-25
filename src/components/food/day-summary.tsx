@@ -9,8 +9,15 @@ import { cn } from "@/lib/utils";
 
 import { MACROS } from "./macros";
 
+type DaySummaryProps = {
+  total: Nutrition;
+  /** `complete: false` = bei einem Eintrag unbekannt, angezeigt wird dann „min.“ */
+  sugar: { grams: number; complete: boolean };
+  goal?: FoodGoal;
+};
+
 /** Oben auf „Heute“: was noch übrig ist und wie die drei Bausteine stehen. Ohne Ziel nur, was gegessen wurde. */
-export function DaySummary({ total, goal }: { total: Nutrition; goal?: FoodGoal }) {
+export function DaySummary({ total, sugar, goal }: DaySummaryProps) {
   const { t, language } = useApp();
   const number = (value: number) => formatAmount(value, language);
   const rest = goal ? goal.kcal - total.kcal : 0;
@@ -69,6 +76,9 @@ export function DaySummary({ total, goal }: { total: Nutrition; goal?: FoodGoal 
                   style={{ width: `${target[macro.key] > 0 ? Math.min(100, (total[macro.key] / target[macro.key]) * 100) : 0}%` }}
                 />
               </div>
+            )}
+            {macro.key === "carbs" && (
+              <dd className="tabular mt-1.5 whitespace-nowrap text-xs text-muted">{t(sugar.complete ? "food.sugarDay" : "food.sugarDayMin", { value: number(sugar.grams) })}</dd>
             )}
           </div>
         ))}

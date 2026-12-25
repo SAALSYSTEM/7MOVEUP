@@ -5,10 +5,10 @@ import { searchText, type Searchable } from "@/domain/food-search";
  * Grunddatenbank: 7.140 Lebensmittel aus dem Bundeslebensmittelschlüssel (BLS) 4.0, liegt der App bei (offline).
  * Quelle: Max Rubner-Institut (2025): Bundeslebensmittelschlüssel (BLS), Version 4.0 – Deutsche Nährstoffdatenbank.
  * Karlsruhe. DOI 10.25826/Data20251217-134202-0, Lizenz CC BY 4.0. Änderungen: Auszug (kcal, Eiweiß, Kohlenhydrate,
- * Fett), Werte gerundet, Alltagsnamen und Stückgewichte ergänzt.
+ * Fett, Zucker), Werte gerundet, Alltagsnamen und Stückgewichte ergänzt.
  *
- * `base-foods.tsv`, je Zeile: Code, deutsch, englisch, kcal, Eiweiß, Kohlenhydrate, Fett je 100 g; "ml" = Getränk
- * (1 g wird als 1 ml gerechnet).
+ * `base-foods.tsv`, je Zeile: Code, deutsch, englisch, kcal, Eiweiß, Kohlenhydrate, Fett, Zucker je 100 g
+ * (Zucker leer = nicht bekannt); "ml" = Getränk (1 g wird als 1 ml gerechnet).
  */
 export type BaseFood = Pick<Food, "id" | "name" | "base" | "per100" | "piece"> & Searchable;
 
@@ -24,13 +24,13 @@ async function readRows() {
     .trimEnd()
     .split("\n")
     .map((line) => {
-      const [code, de, en, kcal, protein, carbs, fat, unit] = line.split("\t");
+      const [code, de, en, kcal, protein, carbs, fat, sugar, unit] = line.split("\t");
       const row = everyday.get(code);
       const [kind, weight] = row?.[3] ? row[3].split(" ") : [];
       return {
         id: baseFoodId(code),
         base: unit === "ml" ? ("ml" as const) : ("g" as const),
-        per100: { kcal: Number(kcal), protein: Number(protein), carbs: Number(carbs), fat: Number(fat) },
+        per100: { kcal: Number(kcal), protein: Number(protein), carbs: Number(carbs), fat: Number(fat), ...(sugar ? { sugar: Number(sugar) } : {}) },
         piece: kind ? { kind: kind as PieceKind, weight: Number(weight) } : undefined,
         // Alltagsliste: eigener Name (deutsch mit Suchwörtern), Name der Quelle nur noch zum Suchen
         names: row ? { de: row[1], en: row[2] } : { de, en },
