@@ -4,6 +4,7 @@ import Dexie from "dexie";
 import { describe, expect, it } from "vitest";
 
 import { backupReminder } from "@/domain/backup-reminder";
+import { findByBarcode, packOf, withBarcode } from "@/domain/barcode";
 import { portionNutrition, recipeValues, toPortion, totalOf } from "@/domain/food";
 import { EXTRA_NUTRIENTS, type FoodPortion, type Nutrition } from "@/domain/types";
 
@@ -104,6 +105,70 @@ describe("Eigene Lebensmittel und Rezepte", () => {
     const second = await food.saveFood({ ...recipe([skyr, nut]), id: first.id });
     expect(second).toMatchObject({ id: first.id, createdAt: first.createdAt });
     expect(await food.getFoods()).toHaveLength(1);
+  });
+});
+
+describe("Barcodes", () => {
+  const SMALL = "4388860260373";
+  const BIG = "4337256571074";
+  /** wie nach dem ersten Scan */
+  const scanned = {
+    kind: "food" as const,
+    source: "own" as const,
+    origin: "openfoodfacts" as const,
+    name: "Skyr Natur",
+    brand: "ja!",
+    barcodes: [{ code: SMALL, packWeight: 500 }],
+    base: "g" as const,
+    per100: { kcal: 64, protein: 11, carbs: 4, fat: 0.2 },
+  };
+
+  it("mehrere Barcodes führen zum selben Produkt, jeder mit seiner Packungsgröße", async () => {
+    const { food } = freshDb("barcode-sizes");
+    const saved = await food.saveFood(scanned);
+    await food.saveFood(withBarcode(saved, { code: BIG, packWeight: 1000 }));
+    const foods = await food.getFoods();
+    expect(foods).toHaveLength(1);
+    for (const [code, packWeight] of [[SMALL, 500], [BIG, 1000]] as const) {
+      const found = findByBarcode(foods, code)!;
+      expect([found.id, packOf(found, code)?.packWeight]).toEqual([saved.id, packWeight]);
+    }
+  });
+
+  it("gleicher Name, andere Rezeptur: bleiben zwei Produkte, jedes mit eigenen Werten", async () => {
+    const { food } = freshDb("barcode-recipes");
+    const first = await food.saveFood(scanned);
+    const second = await food.saveFood({ ...scanned, barcodes: [{ code: BIG, packWeight: 500 }], per100: { ...scanned.per100, kcal: 72, carbs: 6 } });
+    const foods = await food.getFoods();
+    expect(foods).toHaveLength(2);
+    expect(findByBarcode(foods, SMALL)).toMatchObject({ id: first.id, per100: { kcal: 64 } });
+    expect(findByBarcode(foods, BIG)).toMatchObject({ id: second.id, per100: { kcal: 72 } });
+  });
+
+  it("ein Barcode gehört nie zu zwei Produkten – er wandert zum zuletzt gespeicherten", async () => {
+    const { food } = freshDb("barcode-unique");
+    const first = await food.saveFood({ ...scanned, barcodes: [{ code: SMALL, packWeight: 500 }, { code: BIG }] });
+    await pause();
+    const second = await food.saveFood({ ...scanned, name: "Skyr neue Rezeptur" });
+    const foods = await food.getFoods();
+    expect(findByBarcode(foods, SMALL)?.id).toBe(second.id);
+    const rest = foods.find((f) => f.id === first.id)!;
+    expect(rest).toMatchObject({ name: "Skyr Natur", barcodes: [{ code: BIG }], per100: scanned.per100 });
+    expect(rest.updatedAt > first.updatedAt).toBe(true); // zählt als Änderung, damit ein altes Backup davor warnt
+  });
+
+  it("merkt sich die letzte Menge; Korrekturen und neue Barcodes ändern daran und an früheren Tagen nichts", async () => {
+    const { food } = freshDb("barcode-last");
+    const saved = await food.saveFood(scanned);
+    const [entry] = await food.addEntries("2026-12-24", "breakfast", [{ ...toPortion(saved), amount: 250 }]);
+    expect(entry.name).toBe("Skyr Natur, ja!");
+    const used = (await food.getFood(saved.id))!;
+    // die Marke wandert nicht in den Namen
+    expect(used).toMatchObject({ name: "Skyr Natur", brand: "ja!", barcodes: scanned.barcodes, origin: "openfoodfacts" });
+    await food.saveFood(withBarcode({ ...used, origin: undefined, per100: { ...used.per100, kcal: 66 } }, { code: BIG }));
+    const after = (await food.getFood(saved.id))!;
+    expect(toPortion(after)).toMatchObject({ amount: 250, unit: "base", per100: { kcal: 66 } });
+    expect(await food.getEntries("2026-12-24", "2026-12-24")).toEqual([entry]);
   });
 });
 
@@ -260,6 +325,8 @@ describe("Backup mit Essen", () => {
     const breakfast = await source.food.saveFood(recipe([skyr, toPortion(own)]));
     const stew = recipe([skyr, nut]);
     await source.food.saveFood({ ...stew, name: "Eintopf", ...recipeValues(stew.ingredients, 2, 200) });
+    const scanned = { brand: "ja!", origin: "openfoodfacts" as const, barcodes: [{ code: "4388860260373", packWeight: 500 }, { code: "20005825" }] };
+    await source.food.saveFood({ ...whey, name: "Skyr Natur", ...scanned });
     await source.food.addEntries("2026-12-24", "breakfast", [toPortion(breakfast)]);
     await source.food.addEntries("2026-12-25", "snacks", [nut, skyr]);
     await source.food.saveGoal({ kcal: 1800, proteinG: 150, fatPercent: 30, waterMl: 2500, glassMl: 200 });
@@ -279,7 +346,8 @@ describe("Backup mit Essen", () => {
 
     const again = await target.backup.exportCurrentProfile();
     expect(exported.foods.map((f) => f.id)).not.toContain("fremd");
-    expect(exported.foods).toHaveLength(5);
+    expect(exported.foods).toHaveLength(6);
+    expect(again.foods.find((f) => f.name === "Skyr Natur")).toMatchObject(scanned);
     expect(again.foods.find((f) => f.name === "Eintopf")).toMatchObject({ cookedWeight: 200, portions: 2, piece: { kind: "portion", weight: 100 } });
     expect(again.foods.find((f) => f.name === "Whey")?.per100).toMatchObject({ saturated: 3.9, fiber: 1.5, salt: 0.55 });
     /** wie in der Datei, ohne die Profil-Kennung des jeweiligen Geräts */
@@ -346,6 +414,22 @@ describe("Backup mit Essen", () => {
     expect(after.entries.map((e) => e.name)).toEqual(["Paranuss"]);
     expect(after.goal).toMatchObject({ kcal: 1800, proteinG: 150, fatPercent: 30, waterMl: 2500, glassMl: 200 });
     expect(after.water).toBe(600);
+  });
+
+  it("ein Backup aus 1.10.1 (Format 5) kommt vollständig an; später gescannte Produkte nennt die Rückfrage vorher", async () => {
+    const target = freshDb("food-import-v5");
+    const { food, backup } = target;
+    const own = await food.saveFood({ ...whey, per100: { ...whey.per100, fiber: 1.5, salt: 0.55 } });
+    await food.addEntries("2026-12-24", "lunch", [toPortion(own), nut]);
+    await completeValues(target.db); // wie beim Start der App
+    const file = older(await backup.exportCurrentProfile(), 5, []);
+    const before = await state(target);
+    await pause();
+    await food.saveFood({ ...whey, name: "Skyr Natur", barcodes: [{ code: "4388860260373", packWeight: 500 }] });
+    await food.saveFood(withBarcode(own, { code: "20005825" }));
+    expect(await backup.getImportImpact(file)).toEqual({ lost: [{ area: "foods", count: 2 }], kept: [] });
+    await backup.importReplacingCurrentProfile(file);
+    expect(await state(target)).toEqual(before);
   });
 
   it("sagt vor dem Import, was neuer ist als das Backup – beim gleichen Stand nichts", async () => {

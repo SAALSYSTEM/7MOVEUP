@@ -58,6 +58,14 @@ describe("Teilen per Nachricht", () => {
     expect(readShared(shareMessage(bar, t, "de"))?.per100).toEqual(bar.per100);
   });
 
+  it("Marke, Barcodes mit Packungsgröße und Quelle kommen mit", () => {
+    const scanned = { brand: "ja!", barcodes: [{ code: "4388860260373", packWeight: 500 }, { code: "20005825" }], origin: "openfoodfacts" as const };
+    const message = shareMessage({ ...whey, name: "Skyr Natur", ...scanned }, t, "de");
+    expect(message).toMatch(/^Skyr Natur, ja!\n100 g: /);
+    expect(readShared(message)).toEqual({ kind: "food", source: "own", name: "Skyr Natur", base: "g", per100: whey.per100, piece: whey.piece, ...scanned });
+    expect(readShared(withCode({ i: ["Test", "g", [100, 1, 2, 3], null], c: [["keine Nummer", 500]] }))).toBeUndefined();
+  });
+
   it("Nachrichten aus 1.10.0 (ohne diese Angaben) bleiben lesbar", () => {
     const old = { i: ["Alt", "g", [120, 10, 12, 3, 5], ["portion", 250]], r: [1, [[["Skyr", "g", [64, 10.3, 3.2, 0.8, 3.1], null], 250, "b"]]] };
     const shared = readShared(withCode(old));

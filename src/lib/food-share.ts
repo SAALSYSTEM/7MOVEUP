@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { nutritionSchema, pieceSchema } from "@/data/backup";
 import type { FoodInput } from "@/data/repositories";
-import { portionNutrition, recipeValues, totalOf } from "@/domain/food";
+import { foodLabel, portionNutrition, recipeValues, totalOf } from "@/domain/food";
 import type { Food, FoodPortion, Language, Piece } from "@/domain/types";
 import { PIECE_KINDS } from "@/domain/types";
 import type { Translate } from "@/i18n";
@@ -36,6 +36,10 @@ const compactFood = z.object({
   x: z.array(compactExtras).optional(),
   /** Rezept: Gewicht nach dem Kochen in g */
   w: z.number().positive().optional(),
+  /** Lebensmittel: Marke, Barcodes mit Packungsgröße, 1 = Nährwerte von Open Food Facts */
+  b: z.string().trim().min(1).max(80).optional(),
+  c: z.array(z.tuple([z.string().regex(/^(\d{8}|\d{13})$/), z.number().positive().nullable()])).max(20).optional(),
+  o: z.literal(1).optional(),
 });
 type CompactItem = z.infer<typeof compactItem>;
 type CompactExtras = z.infer<typeof compactExtras>;
@@ -70,6 +74,10 @@ function encode(food: Food): string {
     data.r = [food.portions ?? 1, food.ingredients.map((i) => [pack(i), i.amount, i.unit === "piece" ? "p" : "b"])];
     data.x = [packExtras(food), ...food.ingredients.map(packExtras)];
     data.w = food.cookedWeight;
+  } else {
+    data.b = food.brand;
+    data.c = food.barcodes?.map(({ code, packWeight }) => [code, packWeight ?? null]);
+    data.o = food.origin && 1;
   }
   const bytes = new TextEncoder().encode(JSON.stringify(data));
   return `[7MU1:${btoa(String.fromCharCode(...bytes))}]`;
@@ -83,7 +91,10 @@ export function readShared(text: string): FoodInput | undefined {
     const bytes = Uint8Array.from(atob(code), (c) => c.charCodeAt(0));
     const data = compactFood.parse(JSON.parse(new TextDecoder().decode(bytes)));
     const item = unpack(data.i, data.x?.[0]);
-    if (!data.r) return { ...item, kind: "food", source: "own" };
+    if (!data.r) {
+      const barcodes = data.c?.map(([code, packWeight]) => ({ code, packWeight: packWeight ?? undefined }));
+      return { ...item, kind: "food", source: "own", brand: data.b, barcodes, origin: data.o && "openfoodfacts" };
+    }
     const [portions, list] = data.r;
     const ingredients = list.map(([i, amount, unit], index) => {
       const values = unpack(i, data.x?.[index + 1]);
@@ -109,5 +120,5 @@ export function shareMessage(food: Food, t: Translate, language: Language): stri
   const lines = recipe ? ["", ...recipe.map((i) => `${amountText(t, language, i)} ${i.name}`)] : [];
   const portions = food.portions ?? 1;
   if (recipe && portions !== 1) lines.push("", t("food.yields.other", { count: formatAmount(portions, language, 1) }));
-  return [food.name, `${per}: ${macros}`, ...lines, "", t("food.shareHow"), encode(food)].join("\n");
+  return [foodLabel(food), `${per}: ${macros}`, ...lines, "", t("food.shareHow"), encode(food)].join("\n");
 }

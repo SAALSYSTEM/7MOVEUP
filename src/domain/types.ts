@@ -323,6 +323,14 @@ export type FoodPortion = {
 
 export type RecipeIngredient = FoodPortion & { id: string };
 
+/** Barcode auf einer Packung. Dasselbe Produkt gibt es oft in mehreren Größen, jede hat ihren eigenen Barcode. */
+export type FoodBarcode = {
+  /** nur Ziffern: 8 (EAN-8) oder 13 Stellen (EAN-13, UPC mit führender 0) */
+  code: string;
+  /** Inhalt dieser Packung in g bzw. ml; fehlt = nicht bekannt */
+  packWeight?: number;
+};
+
 /**
  * Eigene Liste: selbst angelegte Lebensmittel, Rezepte und alles, was schon einmal eingetragen wurde.
  * Ein Rezept hat Zutaten; `per100` und `piece` (= eine Portion) werden daraus beim Speichern berechnet.
@@ -333,7 +341,13 @@ export type Food = {
   kind: "food" | "recipe";
   /** own = selbst angelegt oder geändert, bls = unverändert aus der Grunddatenbank */
   source: "own" | "bls";
+  /** openfoodfacts = eigenes Lebensmittel mit unveränderten Nährwerten von dort (die Quelle muss genannt werden) */
+  origin?: "openfoodfacts";
   name: string;
+  /** Marke, z. B. „ja!“ – steht in Listen und Einträgen hinter dem Namen (`foodLabel`) */
+  brand?: string;
+  /** Jeder Barcode gehört zu genau einem Lebensmittel und hat seine eigene Packungsgröße. */
+  barcodes?: FoodBarcode[];
   base: FoodBase;
   per100: Nutrition;
   piece?: Piece;
@@ -348,6 +362,9 @@ export type Food = {
   createdAt: string;
   updatedAt: string;
 };
+
+/** Vorausgefülltes Formular für ein neues Lebensmittel, z. B. nach dem Scannen. Nährwerte dürfen noch fehlen. */
+export type FoodDraft = Partial<Pick<Food, "origin" | "name" | "brand" | "barcodes" | "base" | "piece">> & { per100?: Partial<Nutrition> };
 
 /** Ein Eintrag im Tagebuch. */
 export type FoodEntry = FoodPortion & {

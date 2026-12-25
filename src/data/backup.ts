@@ -9,9 +9,10 @@ export const BACKUP_APP_ID = "7MOVEUP";
  * 3 = + Essen (eigene Lebensmittel, Rezepte, Einträge, Ziel).
  * 4 = + Wasser und Zucker.
  * 5 = + Ballaststoffe, gesättigte Fettsäuren, Salz und das Gewicht nach dem Kochen.
+ * 6 = + Marke, Barcodes mit Packungsgröße und Quelle bei Lebensmitteln.
  * Ältere Dateien bleiben importierbar: die neuen Felder sind optional.
  */
-export const BACKUP_SCHEMA_VERSION = 5;
+export const BACKUP_SCHEMA_VERSION = 6;
 
 const isoDate = z.string().min(1);
 
@@ -178,6 +179,7 @@ const amount = z.number().finite().nonnegative();
 const extra = amount.optional();
 export const nutritionSchema = z.object({ kcal: amount, protein: amount, carbs: amount, fat: amount, sugar: extra, saturated: extra, fiber: extra, salt: extra });
 export const pieceSchema = z.object({ kind: z.enum(PIECE_KINDS), weight: z.number().finite().positive() });
+const barcodeSchema = z.object({ code: z.string().min(1), packWeight: z.number().finite().positive().optional() });
 
 const portionSchema = z.object({
   foodId: z.string().optional(),
@@ -194,7 +196,10 @@ const foodSchema = z.object({
   profileId: z.string().optional(),
   kind: z.enum(["food", "recipe"]),
   source: z.enum(["own", "bls"]),
+  origin: z.enum(["openfoodfacts"]).optional(),
   name: z.string().min(1),
+  brand: z.string().optional(),
+  barcodes: z.array(barcodeSchema).optional(),
   base: z.enum(["g", "ml"]),
   per100: nutritionSchema,
   piece: pieceSchema.optional(),
@@ -281,7 +286,7 @@ export type BackupParseResult = { ok: true; backup: BackupFile } | { ok: false; 
 
 /**
  * Migrationen älterer Schema-Versionen landen hier.
- * 1 bis 5: nichts umzubauen, die jeweils neuen Bereiche und Felder fehlen einfach (Standardwerte greifen).
+ * 1 bis 6: nichts umzubauen, die jeweils neuen Bereiche und Felder fehlen einfach (Standardwerte greifen).
  * Neuere Dateien werden abgelehnt statt still Daten zu verlieren.
  */
 function migrate(raw: Record<string, unknown>): Record<string, unknown> {

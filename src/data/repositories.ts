@@ -98,13 +98,16 @@ export interface BodyRepository {
 
 /** neues oder geändertes Lebensmittel bzw. Rezept; ohne `id` wird es angelegt */
 export type FoodInput = Pick<Food, "kind" | "source" | "name" | "base" | "per100"> &
-  Partial<Pick<Food, "id" | "piece" | "ingredients" | "portions" | "cookedWeight">>;
+  Partial<Pick<Food, "id" | "origin" | "brand" | "barcodes" | "piece" | "ingredients" | "portions" | "cookedWeight">>;
 
 export interface FoodRepository {
   /** eigene Liste: Lebensmittel, Rezepte und schon einmal Eingetragenes – zuletzt Benutztes zuerst */
   getFoods(): Promise<Food[]>;
   getFood(id: string): Promise<Food | undefined>;
-  /** speichert und übernimmt geänderte Werte in Rezepte mit dieser Zutat; vorhandene Tage bleiben unverändert */
+  /**
+   * speichert und übernimmt geänderte Werte in Rezepte mit dieser Zutat; vorhandene Tage bleiben unverändert.
+   * Barcodes gehören danach nur noch zu diesem Lebensmittel.
+   */
   saveFood(input: FoodInput): Promise<Food>;
   /** entfernt es nur aus der eigenen Liste – Rezepte und Tage behalten ihre Kopie */
   deleteFood(id: string): Promise<void>;

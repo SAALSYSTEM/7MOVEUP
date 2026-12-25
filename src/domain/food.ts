@@ -69,6 +69,11 @@ export function extrasOf(portions: FoodPortion[]): DayExtras {
   return { sugar: of("sugar"), saturated: of("saturated"), fiber: of("fiber"), salt: of("salt") };
 }
 
+/** „Skyr Natur, ja!“ – die Marke fehlt, wenn sie schon im Namen steckt */
+export function foodLabel({ name, brand }: Pick<Food, "name" | "brand">): string {
+  return brand && !name.toLowerCase().includes(brand.toLowerCase()) ? `${name}, ${brand}` : name;
+}
+
 // ------------------------------------------------------------------ Mengen
 
 /** Vorschlag für die Menge: zuletzt benutzte, sonst 1 Stück/Portion, sonst 100 g */
@@ -77,8 +82,8 @@ export function usualAmount(food: Pick<Food, "piece" | "lastAmount">): Pick<Food
   return food.piece ? { amount: 1, unit: "piece" } : { amount: 100, unit: "base" };
 }
 
-export function toPortion(food: Pick<Food, "id" | "name" | "base" | "per100" | "piece" | "lastAmount">): FoodPortion {
-  return { foodId: food.id, name: food.name, base: food.base, per100: food.per100, piece: food.piece, ...usualAmount(food) };
+export function toPortion(food: Pick<Food, "id" | "name" | "brand" | "base" | "per100" | "piece" | "lastAmount">): FoodPortion {
+  return { foodId: food.id, name: foodLabel(food), base: food.base, per100: food.per100, piece: food.piece, ...usualAmount(food) };
 }
 
 /** Schrittweite der Plus-/Minus-Knöpfe */
@@ -123,7 +128,7 @@ export function withIngredients(recipe: Food, ingredients: RecipeIngredient[]): 
 
 /** Gleiche Menge, aktuelle Werte des Lebensmittels. Gibt es kein Stückgewicht mehr, bleibt das Gewicht gleich. */
 export function withFoodValues<T extends FoodPortion>(portion: T, food: Food): T {
-  const next = { ...portion, name: food.name, base: food.base, per100: food.per100, piece: food.piece };
+  const next = { ...portion, name: foodLabel(food), base: food.base, per100: food.per100, piece: food.piece };
   return portion.unit === "piece" && !food.piece ? { ...next, amount: portionWeight(portion), unit: "base" } : next;
 }
 

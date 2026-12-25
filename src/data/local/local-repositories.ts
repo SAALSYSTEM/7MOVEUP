@@ -402,6 +402,7 @@ export function createLocalRepositories(db: MoveUpDatabase) {
         const existing = all.find((f) => f.id === input.id);
         const saved: Food = {
           ...input,
+          barcodes: input.barcodes?.length ? input.barcodes : undefined,
           id: existing?.id ?? input.id ?? createId(),
           profileId,
           // ohne Stückgewicht ist ein Vorschlag in Stück sinnlos
@@ -412,7 +413,12 @@ export function createLocalRepositories(db: MoveUpDatabase) {
         };
         await db.foods.put(saved);
         const recipes = all.map((f) => updateIngredient(f, saved)).filter((f) => f !== undefined);
-        await db.foods.bulkPut(recipes.map((r) => ({ ...r, updatedAt: timestamp })));
+        // ein Barcode führt immer zu genau einem Lebensmittel: er wandert zum zuletzt gespeicherten
+        const codes = new Set(saved.barcodes?.map((barcode) => barcode.code));
+        const others = all
+          .filter((f) => f.id !== saved.id && f.barcodes?.some((barcode) => codes.has(barcode.code)))
+          .map((f) => ({ ...f, barcodes: f.barcodes?.filter((barcode) => !codes.has(barcode.code)) }));
+        await db.foods.bulkPut([...recipes, ...others].map((f) => ({ ...f, updatedAt: timestamp })));
         return saved;
       });
       notifyDataChanged();
