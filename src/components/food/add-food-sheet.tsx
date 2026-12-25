@@ -1,4 +1,4 @@
-import { PenLine, Plus, Search, X } from "lucide-react";
+import { PenLine, Plus, ScanBarcode, Search, X } from "lucide-react";
 import { useDeferredValue, useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { useApp } from "@/app/app-context";
@@ -6,10 +6,12 @@ import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import { foodRepository } from "@/data";
 import { loadBaseFoods, type BaseFood } from "@/data/seed/base-foods";
-import { portionNutrition, toPortion } from "@/domain/food";
+import { packOf, withBarcode } from "@/domain/barcode";
+import { foodLabel, portionNutrition, toPortion } from "@/domain/food";
 import { searchFoods, searchText } from "@/domain/food-search";
-import type { Food, FoodPortion } from "@/domain/types";
+import type { Food, FoodBarcode, FoodPortion } from "@/domain/types";
 import { useData } from "@/hooks/use-data";
+import { useScanner } from "@/hooks/use-scanner";
 import { amountText, formatAmount } from "@/lib/food-format";
 
 import { AmountSheet } from "./amount-sheet";
@@ -30,7 +32,7 @@ type Props = {
 };
 
 /**
- * Lebensmittel suchen und hinzufügen – erst die eigene Liste, dann die Grunddatenbank, sonst selbst anlegen.
+ * Lebensmittel suchen oder scannen und hinzufügen – erst die eigene Liste, dann die Grunddatenbank, sonst selbst anlegen.
  * Plus in der eigenen Liste nimmt gleich die letzte Menge; das Fenster bleibt für weitere Lebensmittel offen.
  */
 export function AddFoodSheet({ open, onClose, title, description, submitLabel, onAdd, ingredientsOnly }: Props) {
@@ -41,9 +43,11 @@ export function AddFoodSheet({ open, onClose, title, description, submitLabel, o
   const [query, setQuery] = useState("");
   const deferredQuery = useDeferredValue(query);
   const [added, setAdded] = useState(false);
-  const [choice, setChoice] = useState<{ portion: FoodPortion; fixedPiece: boolean }>();
+  /** `food` und `pack` nur bei Lebensmitteln aus der eigenen Liste */
+  const [choice, setChoice] = useState<{ portion: FoodPortion; food?: Food; pack?: FoodBarcode }>();
   const [choiceOpen, setChoiceOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
+  const { Scanner, ...scan } = useScanner();
 
   // bei jedem Öffnen frisch anfangen
   const [wasOpen, setWasOpen] = useState(open);
@@ -56,6 +60,7 @@ export function AddFoodSheet({ open, onClose, title, description, submitLabel, o
       setChoiceOpen(false);
       setCreateOpen(false);
     }
+    scan.stop();
   }
 
   // Grunddatenbank erst laden, wenn sie gebraucht wird – und nach dem Aufgleiten des Fensters, damit nichts ruckelt
@@ -73,12 +78,14 @@ export function AddFoodSheet({ open, onClose, title, description, submitLabel, o
     };
   }, [open, language]);
 
-  const mine = useMemo(
-    () => foods.filter((food) => !ingredientsOnly || food.kind === "food").map((food) => ({ name: food.name, search: searchText(food.name), food })),
-    [foods, ingredientsOnly],
-  );
+  const mine = useMemo(() => {
+    const list = foods.filter((food) => !ingredientsOnly || food.kind === "food").map((food) => ({ name: foodLabel(food), search: searchText(foodLabel(food)), food }));
+    const names = list.map(({ name }) => name);
+    // gleicher Name, andere Rezeptur: nur an den Werten zu unterscheiden
+    return list.map((item) => ({ ...item, twin: names.indexOf(item.name) !== names.lastIndexOf(item.name) }));
+  }, [foods, ingredientsOnly]);
   const hasQuery = deferredQuery.trim().length > 0;
-  const mineHits = useMemo(() => searchFoods(mine, deferredQuery).map((hit) => hit.food), [mine, deferredQuery]);
+  const mineHits = useMemo(() => searchFoods(mine, deferredQuery), [mine, deferredQuery]);
   const baseHits = useMemo(() => {
     if (!base || !deferredQuery.trim()) return [];
     const known = new Set(foods.map((food) => food.id));
@@ -91,8 +98,9 @@ export function AddFoodSheet({ open, onClose, title, description, submitLabel, o
     setQuery("");
     onAdd(portion);
   };
-  const choose = (food: Food | BaseFood) => {
-    setChoice({ portion: toPortion(food), fixedPiece: "kind" in food && food.kind === "recipe" });
+  const choose = (food: Food | BaseFood, code?: string) => {
+    const own = "kind" in food ? food : undefined;
+    setChoice({ portion: toPortion(food), food: own, pack: own && packOf(own, code) });
     setChoiceOpen(true);
   };
 
@@ -105,7 +113,7 @@ export function AddFoodSheet({ open, onClose, title, description, submitLabel, o
         description={description}
         tall
         // Escape schließt nur das oberste Fenster
-        dismissible={!choiceOpen && !createOpen}
+        dismissible={!choiceOpen && !createOpen && !scan.open}
         footer={
           added && (
             <Button size="lg" className="w-full" onClick={onClose}>
@@ -114,8 +122,8 @@ export function AddFoodSheet({ open, onClose, title, description, submitLabel, o
           )
         }
       >
-        <div className="sticky top-0 z-10 -mx-1 bg-card px-1 pb-3">
-          <div className="relative">
+        <div className="sticky top-0 z-10 -mx-1 flex gap-2 bg-card px-1 pb-3">
+          <div className="relative min-w-0 flex-1">
             <Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-subtle" aria-hidden />
             <input
               type="search"
@@ -142,23 +150,32 @@ export function AddFoodSheet({ open, onClose, title, description, submitLabel, o
               </button>
             )}
           </div>
+          <button
+            type="button"
+            onClick={() => void scan.start()}
+            aria-label={t("scan.title")}
+            className="flex h-12 w-14 shrink-0 items-center justify-center rounded-2xl bg-accent text-black active:scale-95"
+          >
+            <ScanBarcode size={24} strokeWidth={2.2} aria-hidden />
+          </button>
         </div>
 
         <div className="space-y-5">
           {mineHits.length > 0 && (
             <Section title={t("food.mine")}>
-              {mineHits.map((food) => {
+              {mineHits.map(({ food, name, twin }) => {
                 const portion = toPortion(food);
                 const amount = amountText(t, language, portion);
                 const kcal = formatAmount(portionNutrition(portion).kcal, language);
+                const detail = food.kind === "recipe" && !food.lastAmount ? t("food.recipeLine", { kcal }) : t(food.lastAmount ? "food.last" : "food.usual", { amount, kcal });
                 return (
                   <Row
                     key={food.id}
-                    name={food.name}
-                    detail={food.kind === "recipe" && !food.lastAmount ? t("food.recipeLine", { kcal }) : t(food.lastAmount ? "food.last" : "food.usual", { amount, kcal })}
-                    chooseLabel={t("food.chooseAmount", { name: food.name })}
+                    name={name}
+                    detail={twin ? `${detail} · ${t("food.kcalPer100", { kcal: formatAmount(food.per100.kcal, language), unit: food.base })}` : detail}
+                    chooseLabel={t("food.chooseAmount", { name })}
                     onChoose={() => choose(food)}
-                    addLabel={t("food.quickAdd", { name: food.name, amount })}
+                    addLabel={t("food.quickAdd", { name, amount })}
                     onAdd={() => add(portion)}
                   />
                 );
@@ -201,22 +218,34 @@ export function AddFoodSheet({ open, onClose, title, description, submitLabel, o
         open={open && choiceOpen}
         onClose={() => setChoiceOpen(false)}
         portion={choice?.portion}
-        fixedPiece={choice?.fixedPiece}
+        pack={choice?.pack}
+        fixedPiece={choice?.food?.kind === "recipe"}
         submitLabel={submitLabel}
-        onSubmit={(portion) => {
+        onSubmit={async (portion, packWeight) => {
           setChoiceOpen(false);
+          if (packWeight && choice?.food && choice.pack) await foodRepository.saveFood(withBarcode(choice.food, { ...choice.pack, packWeight }));
           add(portion);
         }}
       />
       <ItemSheet
         open={open && createOpen}
         onClose={() => setCreateOpen(false)}
-        name={query.trim().replace(/^./, (first) => first.toUpperCase())}
+        draft={{ name: query.trim().replace(/^./, (first) => first.toUpperCase()) }}
         onSaved={(food) => {
           setCreateOpen(false);
           choose(food);
         }}
       />
+      {Scanner && (
+        <Scanner.ScanProduct
+          open={open && scan.open}
+          onClose={scan.stop}
+          onFood={(food, code) => {
+            scan.stop();
+            choose(food, code);
+          }}
+        />
+      )}
     </>
   );
 }

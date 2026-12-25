@@ -14,6 +14,7 @@ import { Page } from "@/components/layout/page";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { foodRepository } from "@/data";
+import { packOf } from "@/domain/barcode";
 import { extrasOf, suggestMeal, totalOf, withFoodValues } from "@/domain/food";
 import { MEALS, type FoodEntry, type FoodPortion, type Meal } from "@/domain/types";
 import { useData } from "@/hooks/use-data";
@@ -71,6 +72,9 @@ export function FoodPage() {
     });
   };
 
+  /** Lebensmittel zum Eintrag, der gerade geändert wird – fehlt, wenn es nicht mehr in der Liste steht */
+  const editedFood = data?.foods.get(editing?.entry.foodId ?? "");
+  const editedPack = editedFood && packOf(editedFood);
   const dayEntries = data?.entries.filter((entry) => entry.date === data.date) ?? [];
   const suggested = data && suggestMeal(data.date, data.entries);
   // gleiche Menge wie damals, aber mit den heutigen Werten des Lebensmittels
@@ -142,7 +146,8 @@ export function FoodPage() {
         open={Boolean(editing?.open)}
         onClose={() => setEditing((prev) => prev && { ...prev, open: false })}
         portion={editing?.entry}
-        fixedPiece={data?.foods.get(editing?.entry.foodId ?? "")?.kind === "recipe"}
+        pack={editedPack?.packWeight ? editedPack : undefined}
+        fixedPiece={editedFood?.kind === "recipe"}
         submitLabel={t("common.save")}
         onSubmit={({ amount, unit, piece }) => {
           if (!editing) return;

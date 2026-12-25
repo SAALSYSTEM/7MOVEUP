@@ -200,6 +200,12 @@ export function finishSignal() {
   haptic([120, 60, 220], 3);
 }
 
+/** kurzer heller Ton, sobald ein Barcode erkannt ist (die Vibration dazu gibt es nur auf Android) */
+export function scanSignal() {
+  play([{ frequency: 1480, duration: 0.09 }]);
+  haptic(40, 1);
+}
+
 /**
  * dezentes Feedback beim Abhaken eines Satzes. Auf iOS übernimmt das die Switch-Fläche
  * (`HapticTap`) direkt unter dem Finger – sonst gäbe es dort einen doppelten Impuls.

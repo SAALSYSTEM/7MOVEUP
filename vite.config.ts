@@ -44,7 +44,8 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ["**/*.{js,css,html,png,svg,woff2,webmanifest}"],
+        // wasm = Barcode-Erkennung: lädt im Hintergrund mit und geht danach auch offline
+        globPatterns: ["**/*.{js,css,html,png,svg,woff2,webmanifest,wasm}"],
         navigateFallback: "index.html",
         cleanupOutdatedCaches: true,
       },

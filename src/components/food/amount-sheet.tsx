@@ -8,16 +8,27 @@ import { Segmented } from "@/components/ui/segmented";
 import { Sheet } from "@/components/ui/sheet";
 import { Stepper } from "@/components/ui/stepper";
 import { amountStep, portionNutrition, portionWeight } from "@/domain/food";
-import type { FoodPortion } from "@/domain/types";
+import type { FoodBarcode, FoodPortion } from "@/domain/types";
 import { fiberSaltText, formatAmount, pieceLabel } from "@/lib/food-format";
 import { cn } from "@/lib/utils";
 
 import { MACROS } from "./macros";
 
+/** Anteile einer Packung zum Antippen */
+const PACK_PARTS = [
+  { sign: "¼", part: 0.25 },
+  { sign: "½", part: 0.5 },
+  { sign: "1", part: 1 },
+];
+const MAX_AMOUNT = 5000;
+
 type FormProps = {
   portion: FoodPortion;
   submitLabel: string;
-  onSubmit: (portion: FoodPortion) => void;
+  /** `packWeight` nur, wenn die Packungsgröße hier nachgetragen wurde */
+  onSubmit: (portion: FoodPortion, packWeight?: number) => void;
+  /** Packung mit Barcode: ¼, ½ und ganz zum Antippen. Fehlt nur ihre Größe, lässt sie sich hier nachtragen. */
+  pack?: Pick<FoodBarcode, "packWeight">;
   /** Rezept: eine Portion ergibt sich aus den Zutaten und ist hier nicht änderbar */
   fixedPiece?: boolean;
   onDelete?: () => void;
@@ -42,12 +53,14 @@ export function AmountSheet({ open, onClose, portion, ...form }: AmountSheetProp
   );
 }
 
-function AmountForm({ portion, submitLabel, onSubmit, fixedPiece, onDelete, deleteLabel }: FormProps) {
+function AmountForm({ portion, submitLabel, onSubmit, pack, fixedPiece, onDelete, deleteLabel }: FormProps) {
   const { t, language } = useApp();
   const [piece, setPiece] = useState(portion.piece);
   const [unit, setUnit] = useState(portion.unit);
   const [amount, setAmount] = useState<number | undefined>(portion.amount);
   const [editPiece, setEditPiece] = useState(false);
+  const [packWeight, setPackWeight] = useState(pack?.packWeight);
+  const [editPack, setEditPack] = useState(false);
 
   const current: FoodPortion = { ...portion, piece, unit, amount: amount ?? 0 };
   const nutrition = portionNutrition(current);
@@ -90,7 +103,7 @@ function AmountForm({ portion, submitLabel, onSubmit, fixedPiece, onDelete, dele
           onChange={setAmount}
           step={amountStep(unit, amount ?? 0)}
           min={unit === "piece" ? 0.5 : 1}
-          max={unit === "piece" ? 999 : 5000}
+          max={unit === "piece" ? 999 : MAX_AMOUNT}
         />
         <p className="tabular mt-1 text-center text-sm font-semibold text-muted">
           {unit === "piece" && piece
@@ -98,6 +111,48 @@ function AmountForm({ portion, submitLabel, onSubmit, fixedPiece, onDelete, dele
             : t(`food.unit.${portion.base}`)}
         </p>
       </div>
+
+      {editPack && (
+        <NumberField decimal label={t("food.packWeight", { unit: portion.base })} value={packWeight} max={50000} onChange={(value) => setPackWeight(value || undefined)} />
+      )}
+      {packWeight ? (
+        <div className="grid grid-cols-3 gap-2" role="group" aria-label={t("food.pack")}>
+          {PACK_PARTS.map(({ sign, part }) => {
+            const share = Math.round(packWeight * part);
+            const active = unit === "base" && amount === share;
+            return (
+              <button
+                key={sign}
+                type="button"
+                aria-pressed={active}
+                disabled={share < 1 || share > MAX_AMOUNT}
+                onClick={() => {
+                  setUnit("base");
+                  setAmount(share);
+                }}
+                className={cn(
+                  "tabular min-h-13 rounded-[14px] border px-1 py-1.5 leading-tight active:scale-[0.98] disabled:opacity-40",
+                  active ? "border-accent/60 bg-accent/15 text-accent-light" : "border-line bg-card",
+                )}
+              >
+                <span className="block text-sm font-bold">
+                  {sign} {t("food.pack")}
+                </span>
+                <span className={cn("mt-0.5 block text-xs", !active && "text-muted")}>
+                  {number(share)} {portion.base}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      ) : (
+        pack &&
+        !editPack && (
+          <button type="button" className="-my-1.5 h-11 self-center px-3 text-sm font-bold text-accent-light" onClick={() => setEditPack(true)}>
+            {t("food.addPackWeight")}
+          </button>
+        )
+      )}
 
       <dl className="grid grid-cols-2 gap-2">
         <Tile label={t("food.kcal")} value={number(nutrition.kcal)} />
@@ -142,7 +197,7 @@ function AmountForm({ portion, submitLabel, onSubmit, fixedPiece, onDelete, dele
           </div>
         ))}
 
-      <Button size="lg" onClick={() => onSubmit(current)} disabled={!amount}>
+      <Button size="lg" onClick={() => onSubmit(current, editPack ? packWeight : undefined)} disabled={!amount}>
         {submitLabel}
       </Button>
       {onDelete && (

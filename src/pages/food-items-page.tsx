@@ -12,12 +12,13 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useToast } from "@/components/ui/toast";
 import { foodRepository } from "@/data";
-import { portionNutrition } from "@/domain/food";
+import { foodLabel, portionNutrition } from "@/domain/food";
 import type { Food } from "@/domain/types";
 import { useData } from "@/hooks/use-data";
 import { formatAmount, pieceLabel, recipeSummary } from "@/lib/food-format";
 
 const SOURCE_URL = "https://blsdb.de";
+const PRODUCTS_URL = "https://world.openfoodfacts.org";
 
 /** Essen · Lebensmittel: Rezepte und alles, was selbst angelegt oder schon einmal gegessen wurde. */
 export function FoodItemsPage() {
@@ -42,8 +43,6 @@ export function FoodItemsPage() {
           kcal: number(portionNutrition({ ...food, amount: 1, unit: "piece" }).kcal),
         })
       : t("food.per100Line", { kcal: number(food.per100.kcal), protein: number(food.per100.protein), unit: food.base });
-
-  const [before, after] = t("food.source").split("{link}");
 
   return (
     <Page>
@@ -73,7 +72,7 @@ export function FoodItemsPage() {
           {items.length > 0 && (
             <List title={t("food.mine")}>
               {items.map((food) => (
-                <Row key={food.id} name={food.name} detail={itemDetail(food)} onClick={() => setItem({ food, open: true })} />
+                <Row key={food.id} name={foodLabel(food)} detail={itemDetail(food)} onClick={() => setItem({ food, open: true })} />
               ))}
             </List>
           )}
@@ -83,13 +82,10 @@ export function FoodItemsPage() {
       <Button variant="ghost" className="mt-4 w-full" onClick={() => setImportOpen(true)}>
         <ClipboardPaste size={16} aria-hidden /> {t("food.import")}
       </Button>
-      <p className="mt-4 px-1 text-xs leading-relaxed text-subtle">
-        {before}
-        <a href={SOURCE_URL} target="_blank" rel="noreferrer" className="underline">
-          {t("food.sourceLink")}
-        </a>
-        {after}
-      </p>
+      <div className="mt-4 space-y-2 px-1 text-xs leading-relaxed text-subtle">
+        <Source text={t("food.source")} link={t("food.sourceLink")} url={SOURCE_URL} />
+        <Source text={t("food.sourceProducts")} link="Open Food Facts" url={PRODUCTS_URL} />
+      </div>
 
       <ItemSheet
         open={item.open}
@@ -106,10 +102,24 @@ export function FoodItemsPage() {
         onClose={() => setImportOpen(false)}
         onImported={(food) => {
           setImportOpen(false);
-          toast(t("food.imported", { name: food.name }));
+          toast(t("food.imported", { name: foodLabel(food) }));
         }}
       />
     </Page>
+  );
+}
+
+/** Quellenangabe mit Verweis an der Stelle „{link}“ */
+function Source({ text, link, url }: { text: string; link: string; url: string }) {
+  const [before, after] = text.split("{link}");
+  return (
+    <p>
+      {before}
+      <a href={url} target="_blank" rel="noreferrer" className="underline">
+        {link}
+      </a>
+      {after}
+    </p>
   );
 }
 
