@@ -2,6 +2,14 @@
 
 Alle nennenswerten Änderungen an 7MOVEUP. Neueste oben.
 
+## Unveröffentlicht
+
+Branch `fix-sicherheitsupdates` – Preview-Test, noch keine Versionsnummer.
+
+- **Sicherheitsupdates:** Alle 13 Meldungen von `npm audit` sind geschlossen (jetzt 0). In der App selbst: React Router 7.18.8 und Zod 4.6.7. Nur beim Bauen verwendet: Vite 8.3.8 sowie cross-spawn, fast-uri, semver, serialize-javascript, terser und glob.
+- **glob:** steckt im PWA-Werkzeug `workbox-build`, das selbst noch die alte Version verlangt. `overrides` in `package.json` setzt die bereinigte Version 14 ein; der Eintrag kann entfallen, sobald `workbox-build` nachzieht. Die Liste der offline gespeicherten Dateien ist unverändert.
+- Keine Änderung an Oberfläche, Datenbank, Backup-Format oder Nutzerdaten.
+
 ## 1.8.0 – 2026-10-09
 
 - **Progression als 2×-Regel:** 7MOVEUP ändert nie selbst Gewicht, Wiederholungen oder Zeit. In „Letztes Mal“ erscheint nur dann eine kleine Zeile, wenn **zwei vergleichbare Einheiten hintereinander** ein eindeutiges Bild zeigen: **jeder** Satz erreicht die obere Grenze (Wdh. bis bzw. Zielzeit) → „Gewicht prüfen – ggf. erhöhen.“ / „Zeit prüfen – ggf. erhöhen.“; **jeder** Satz liegt unter der unteren Grenze (Wdh. von bzw. Zielzeit) → „… ggf. reduzieren.“. Alles dazwischen (z. B. 15/14/12 oder 10/9/7 bei 8–10): kein Hinweis. Wiederholungsübungen ohne Gewicht: „Schwierigkeit prüfen – ggf. erhöhen/reduzieren.“ Ein einzelner guter oder schlechter Tag löst nichts aus, die Zahl der Einheiten (2) steht als eine Konstante im Code.
