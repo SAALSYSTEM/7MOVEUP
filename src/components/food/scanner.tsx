@@ -8,11 +8,13 @@ import { Input } from "@/components/ui/input";
 import { FieldError, Label } from "@/components/ui/label";
 import { Sheet } from "@/components/ui/sheet";
 import { foodRepository } from "@/data";
+import type { FoodInput } from "@/data/repositories";
 import { findByBarcode, normalizeBarcode, withBarcode } from "@/domain/barcode";
 import { checkPer100, foodLabel } from "@/domain/food";
 import { searchFoods, searchText } from "@/domain/food-search";
-import type { Food, FoodBarcode, Nutrition } from "@/domain/types";
+import type { Food, Nutrition } from "@/domain/types";
 import { useData } from "@/hooks/use-data";
+import { useOnce } from "@/hooks/use-once";
 import type { TranslationKey } from "@/i18n";
 import { formatAmount } from "@/lib/food-format";
 import { cn } from "@/lib/utils";
@@ -56,12 +58,13 @@ function NumberForm({ onCode, searching }: Pick<CodeProps, "onCode" | "searching
   const id = useId();
   const [text, setText] = useState("");
   const [submitted, setSubmitted] = useState(false);
+  const { once } = useOnce();
   const code = normalizeBarcode(text);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
     setSubmitted(true);
-    if (code && !searching) onCode(code);
+    if (code) void once(async () => onCode(code));
   };
 
   return (
@@ -99,7 +102,7 @@ export function ScanProduct({ open, onClose, onFood }: { open: boolean; onClose:
   const [result, setResult] = useState<Result>();
   /** steigt mit jedem Scan und beim Schließen: eine verspätete Antwort kommt dann nicht mehr an */
   const attempt = useRef(0);
-  const saved = useRef(false);
+  const { once, reset } = useOnce();
 
   const [wasOpen, setWasOpen] = useState(open);
   if (open !== wasOpen) {
@@ -122,24 +125,13 @@ export function ScanProduct({ open, onClose, onFood }: { open: boolean; onClose:
     setSearching(false);
     if (known) return onFood(known, code);
     if (!lookup) return;
-    saved.current = false;
+    reset();
     setResult({ code, lookup });
     setStep(lookup.status === "found" ? "check" : lookup.status === "incomplete" ? "form" : "missing");
   };
 
-  /** Je Scan höchstens einmal speichern: Doppeltes Antippen legt nichts doppelt an. */
-  const finish = async (save: () => Promise<Food>) => {
-    if (saved.current || !result) return;
-    saved.current = true;
-    try {
-      onFood(await save(), result.code);
-    } catch (error) {
-      saved.current = false;
-      throw error;
-    }
-  };
-
   const { code = "", lookup } = result ?? {};
+  const finish = (food: FoodInput) => once(async () => onFood(await foodRepository.saveFood(food), code));
   const product = lookup && "product" in lookup ? lookup.product : undefined;
   const back = () => (lookup?.status === "incomplete" ? close() : setStep(lookup?.status === "found" ? "check" : "missing"));
 
@@ -152,8 +144,9 @@ export function ScanProduct({ open, onClose, onFood }: { open: boolean; onClose:
           open={open && step === "check"}
           onClose={close}
           code={code}
-          {...lookup}
-          onConfirm={() => void finish(() => foodRepository.saveFood({ ...lookup.product, kind: "food", source: "own" }))}
+          product={lookup.product}
+          doubtful={lookup.doubtful}
+          onConfirm={() => void finish({ ...lookup.product, kind: "food", source: "own" })}
           onChange={() => setStep("form")}
           onAttach={items.length > 0 ? () => setStep("pick") : undefined}
         />
@@ -183,10 +176,7 @@ export function ScanProduct({ open, onClose, onFood }: { open: boolean; onClose:
         onClose={back}
         foods={items}
         scanned={lookup?.status === "found" ? lookup.product : undefined}
-        onPick={(food) => {
-          const barcode: FoodBarcode = product?.barcodes?.[0] ?? { code };
-          void finish(() => foodRepository.saveFood(withBarcode(food, barcode)));
-        }}
+        onPick={(food) => void finish(withBarcode(food, product?.barcodes?.[0] ?? { code }))}
       />
     </>
   );

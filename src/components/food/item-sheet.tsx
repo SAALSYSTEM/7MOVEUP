@@ -1,5 +1,5 @@
 import { ScanBarcode, Share2, Trash2, X } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import { useId, useState } from "react";
 
 import { useApp } from "@/app/app-context";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,7 @@ import { foodRepository } from "@/data";
 import { findByBarcode } from "@/domain/barcode";
 import { checkPer100, foodLabel, kcalFromMacros } from "@/domain/food";
 import type { Food, FoodBarcode, FoodBase, FoodDraft, Nutrition, PieceKind } from "@/domain/types";
+import { useOnce } from "@/hooks/use-once";
 import { useScanner } from "@/hooks/use-scanner";
 import { useShareFood } from "@/hooks/use-share-food";
 import { formatAmount, pieceLabel } from "@/lib/food-format";
@@ -77,7 +78,7 @@ function ItemForm({ food, draft, onSaved, onDeleted }: FormProps) {
   const [weight, setWeight] = useState(start.piece?.weight);
   const [submitted, setSubmitted] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const saving = useRef(false);
+  const { once } = useOnce();
 
   const complete = FIELDS.every((field) => !field.required || values[field.key] !== undefined);
   const per100 = complete ? (values as Nutrition) : undefined;
@@ -89,9 +90,8 @@ function ItemForm({ food, draft, onSaved, onDeleted }: FormProps) {
 
   const save = async () => {
     setSubmitted(true);
-    if (!name.trim() || !per100 || impossible || saving.current) return;
-    saving.current = true; // doppeltes Antippen legt nichts doppelt an
-    try {
+    if (!name.trim() || !per100 || impossible) return;
+    await once(async () => {
       const saved = await foodRepository.saveFood({
         id: food?.id,
         kind: "food",
@@ -105,10 +105,7 @@ function ItemForm({ food, draft, onSaved, onDeleted }: FormProps) {
         piece: kind && weight ? { kind, weight } : undefined,
       });
       onSaved(saved);
-    } catch (error) {
-      saving.current = false;
-      throw error;
-    }
+    });
   };
 
   return (
@@ -239,7 +236,9 @@ function Barcodes({ foodId, base, value, onChange }: BarcodesProps) {
     stop();
     const owner = findByBarcode(await foodRepository.getFoods(), code);
     if (owner && owner.id !== foodId) setOwners((prev) => ({ ...prev, [code]: foodLabel(owner) }));
-    onChange((prev) => (prev.some((barcode) => barcode.code === code) ? prev : [...prev, { code }]));
+    // die Packungsgröße gehört zum Barcode und kommt mit
+    const added = owner?.barcodes?.find((barcode) => barcode.code === code) ?? { code };
+    onChange((prev) => (prev.some((barcode) => barcode.code === code) ? prev : [...prev, added]));
   };
 
   return (

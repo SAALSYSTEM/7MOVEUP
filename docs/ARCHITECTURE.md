@@ -39,7 +39,7 @@ Keine Blob-Videos in V1.
 
 ## Backup
 
-Ein Export enthält nur den aktuellen Nutzer. Format versioniert mit `schemaVersion` (aktuell 5; Version 1 bis 4 werden weiterhin importiert). Was eine ältere Datei noch nicht kennt, lässt der Import stehen (`backupScope`).
+Ein Export enthält nur den aktuellen Nutzer. Format versioniert mit `schemaVersion` (aktuell 6; Version 1 bis 5 werden weiterhin importiert). Was eine ältere Datei noch nicht kennt, lässt der Import stehen (`backupScope`).
 
 ## Supabase später
 
@@ -79,4 +79,6 @@ Built-in-Übungen liegen nicht in der DB, sondern kommen aus den Seed-Dateien �
 - **Tagesspruch (v1.1):** 10 kurze Sprüche à 2–5 Wörter (`src/domain/motivation.ts`). Auswahl über eine feste 10er-Permutation der lokalen Tagesnummer → am selben Tag stabil, am Folgetag garantiert anders, alle 10 Tage jeder Spruch einmal. Die Startseite zeigt immer nur ein Wort: einblenden 0,42 s → 1,2 s stehen (letztes Wort 1,4 s) → ausblenden 0,38 s → nächstes Wort, endlos. Schriftgröße richtet sich nach dem längsten Wort des Tages, damit nichts springt.
 - **Progression (2×-Regel, `progressionHint` in `src/domain/progression.ts`):** Nie automatische Änderung. Eine Einheit ist „oben“ (jeder Satz ≥ Wdh. bis bzw. Zielzeit), „unten“ (jeder Satz < Wdh. von bzw. Zielzeit) oder „Mitte“. Hinweis „Gewicht/Zeit/Schwierigkeit prüfen – ggf. erhöhen/reduzieren“ nur, wenn die **beiden letzten** Einheiten der Übung beide oben oder beide unten sind. Vergleichbar nur bei gleicher Satzzahl, Wdh. von/bis bzw. Zielzeit, Je-Seite-Status (fehlend = aus), gleichem Gewicht in allen Sätzen – und gleich dem heutigen Ziel; alles andere (zusätzliche/fehlende Sätze, gemischte Gewichte, fehlende Werte) → kein Hinweis. Zustandslos: keine gespeicherte Kette, kein Feld; nach Gewichts- oder Planänderung beginnt sie von selbst neu. Heute schon anderes Gewicht eingetragen → Hinweis aus. `getRecentPerformances` liefert die letzten Einheiten. `progressionStepKg` (Plan/Einheit) ist veraltet und wird nur noch durchgereicht.
 - **Essen:** Die Grunddatenbank liegt wie die Built-in-Übungen nicht in der DB, sondern als Datei im Build (eigener Chunk, erst bei der ersten Suche geladen, vom Service Worker offline gehalten). Einträge und Zutaten sind Kopien (`FoodPortion`), siehe `PROJECT_STATE.md`.
+- **Barcode:** `src/components/food/scanner.tsx` ist ein eigener Chunk (Kamera, ZXing, Open-Food-Facts-Abfrage), geladen über `useScanner()` beim ersten Antippen und vom Service Worker offline gehalten. Die Zuordnung steckt am Lebensmittel (`Food.barcodes`), keine eigene Tabelle. Details: `PROJECT_STATE.md`.
+- **Schutzregeln** (`public/_headers`, wendet Cloudflare an): Die App darf nur mit sich selbst und `world.openfoodfacts.org` sprechen und nur `youtube-nocookie.com` einbetten. Kommt ein weiterer Server dazu, muss er dort eingetragen werden, sonst blockt ihn der Browser. `vite dev` und `vite preview` kennen die Datei nicht.
 - **YouTube** wird erst nach Tippen über `youtube-nocookie.com` eingebettet; der Link „Video öffnen“ ist immer da.

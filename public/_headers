@@ -2,7 +2,7 @@
 # Facts (Nummer eines unbekannten Barcodes) und bettet Übungsvideos von YouTube ein. Alles andere blockt der Browser.
 # wasm-unsafe-eval erlaubt die Barcode-Erkennung (WebAssembly), kein eval in JavaScript.
 /*
-  Content-Security-Policy: default-src 'self'; connect-src 'self' https://world.openfoodfacts.org; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-src https://www.youtube-nocookie.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; connect-src 'self' https://world.openfoodfacts.org; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob: mediastream:; frame-src https://www.youtube-nocookie.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
   Permissions-Policy: camera=(self), microphone=(), geolocation=()
   Referrer-Policy: strict-origin-when-cross-origin
   X-Content-Type-Options: nosniff

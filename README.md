@@ -7,7 +7,7 @@ Aktueller Stand, Entscheidungen und nächste Schritte: [`PROJECT_STATE.md`](PROJ
 
 ## Stack
 
-Vite · React 19 · TypeScript · Tailwind CSS 4 · shadcn/ui-Struktur · lucide-react · framer-motion · React Router · Dexie (IndexedDB) · zod · date-fns · vite-plugin-pwa
+Vite · React 19 · TypeScript · Tailwind CSS 4 · shadcn/ui-Struktur · lucide-react · framer-motion · React Router · Dexie (IndexedDB) · zod · date-fns · zxing-wasm (Barcodes) · vite-plugin-pwa
 
 ## Lokal starten
 
@@ -69,7 +69,7 @@ Details zu Schichten, Datenmodell und Entscheidungen: [`docs/ARCHITECTURE.md`](d
 ```json
 {
   "app": "7MOVEUP",
-  "schemaVersion": 5,
+  "schemaVersion": 6,
   "exportedAt": "2026-10-04T…",
   "profile": {},
   "customExercises": [],
@@ -86,11 +86,13 @@ Details zu Schichten, Datenmodell und Entscheidungen: [`docs/ARCHITECTURE.md`](d
 }
 ```
 
-`settings` enthält Ton/Haptik, Einheit (`unitSystem`) und eigene Geräte (`customEquipment`). Import wird mit zod validiert, zeigt vorher, was danach weg wäre, verlangt eine Bestätigung und ersetzt dann die lokalen Daten. Dateien mit `schemaVersion: 1` bis `4` werden weiterhin importiert; Bereiche, die sie noch nicht kennen (Körperwerte, Essen, Wasser), bleiben auf dem Gerät stehen. Neuere Schema-Versionen werden abgelehnt.
+`settings` enthält Ton/Haptik, Einheit (`unitSystem`) und eigene Geräte (`customEquipment`). Import wird mit zod validiert, zeigt vorher, was danach weg wäre, verlangt eine Bestätigung und ersetzt dann die lokalen Daten. Dateien mit `schemaVersion: 1` bis `5` werden weiterhin importiert; Bereiche, die sie noch nicht kennen (Körperwerte, Essen, Wasser), bleiben auf dem Gerät stehen. Neuere Schema-Versionen werden abgelehnt.
 
 ## Lebensmitteldaten
 
 Die Grunddatenbank ist ein Auszug aus: Max Rubner-Institut (2025): Bundeslebensmittelschlüssel (BLS), Version 4.0 – Deutsche Nährstoffdatenbank. Karlsruhe. DOI [10.25826/Data20251217-134202-0](https://doi.org/10.25826/Data20251217-134202-0), Lizenz [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.de). Änderungen: nur kcal, Eiweiß, Kohlenhydrate, Zucker, Fett, gesättigte Fettsäuren, Ballaststoffe und Salz (Natrium × 2,5), Werte gerundet, Alltagsnamen und Stückgewichte ergänzt. Bei 19 Alltagslebensmitteln stammt ein fehlender Wert (Ballaststoffe oder Salz, überall 0 oder fast 0) aus USDA SR Legacy (gemeinfrei). Nicht vom Max Rubner-Institut herausgegeben.
+
+Unbekannte Barcodes schlägt die App bei [Open Food Facts](https://world.openfoodfacts.org) nach, einer freien Produktdatenbank, gepflegt von Freiwilligen, Lizenz [ODbL](https://opendatacommons.org/licenses/odbl/1-0/) (Inhalte: [DbCL](https://opendatacommons.org/licenses/dbcl/1-0/)). Geschickt wird nur die Nummer. Ein bestätigtes Produkt liegt danach auf dem Gerät und wird nicht erneut abgefragt. Barcodes erkennt [ZXing](https://github.com/zxing-cpp/zxing-cpp) (Apache 2.0) über [zxing-wasm](https://github.com/Sec-ant/zxing-wasm) (MIT) direkt auf dem Gerät.
 
 ## Deployment
 

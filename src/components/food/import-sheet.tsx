@@ -8,9 +8,11 @@ import { Textarea } from "@/components/ui/input";
 import { FieldError, Label } from "@/components/ui/label";
 import { Sheet } from "@/components/ui/sheet";
 import { foodRepository } from "@/data";
+import type { FoodInput } from "@/data/repositories";
 import { findByBarcode } from "@/domain/barcode";
 import { foodLabel, totalOf } from "@/domain/food";
 import type { Food } from "@/domain/types";
+import { useOnce } from "@/hooks/use-once";
 import { formatAmount } from "@/lib/food-format";
 import { readShared } from "@/lib/food-share";
 
@@ -28,6 +30,7 @@ function ImportForm({ onImported }: { onImported: (food: Food) => void }) {
   const { t, language } = useApp();
   const id = useId();
   const [text, setText] = useState("");
+  const { once } = useOnce();
   const shared = readShared(text);
   const number = (value: number) => formatAmount(value, language);
 
@@ -40,12 +43,12 @@ function ImportForm({ onImported }: { onImported: (food: Food) => void }) {
     }
   };
 
-  const apply = async () => {
-    if (!shared) return;
-    // was hier schon einen Barcode hat, behält ihn
-    const foods = await foodRepository.getFoods();
-    onImported(await foodRepository.saveFood({ ...shared, barcodes: shared.barcodes?.filter(({ code }) => !findByBarcode(foods, code)) }));
-  };
+  const apply = (food: FoodInput) =>
+    once(async () => {
+      // was hier schon einen Barcode hat, behält ihn
+      const foods = await foodRepository.getFoods();
+      onImported(await foodRepository.saveFood({ ...food, barcodes: food.barcodes?.filter(({ code }) => !findByBarcode(foods, code)) }));
+    });
 
   const portion = shared && totalOf([{ ...shared, ...(shared.kind === "recipe" ? { amount: 1, unit: "piece" } : { amount: 100, unit: "base" }) }]);
 
@@ -69,7 +72,7 @@ function ImportForm({ onImported }: { onImported: (food: Food) => void }) {
           {shared.ingredients && <p className="mt-1 text-sm text-subtle">{shared.ingredients.map((i) => i.name).join(", ")}</p>}
         </Card>
       )}
-      <Button size="lg" className="w-full" disabled={!shared} onClick={() => void apply()}>
+      <Button size="lg" className="w-full" disabled={!shared} onClick={() => shared && void apply(shared)}>
         {t("food.apply")}
       </Button>
     </div>

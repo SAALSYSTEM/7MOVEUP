@@ -2,6 +2,20 @@
 
 Alle nennenswerten Änderungen an 7MOVEUP. Neueste oben.
 
+## Unveröffentlicht
+
+- **Barcode scannen:** oranger Knopf neben der Lebensmittelsuche, am Tag und bei den Zutaten im Rezept. Barcode in den Rahmen halten; sobald er erkannt ist, wird der Rahmen grün, es kommt ein kurzer Ton (nur wenn „Ton“ eingeschaltet ist) und die Kamera geht aus. Schräge, hochkant stehende, leicht unscharfe und schlecht beleuchtete Barcodes werden auch gelesen. Licht lässt sich einschalten, wenn das Handy es anbietet. Alternativ geht die Nummer von Hand.
+- **Beim ersten Mal kurz prüfen:** Unbekannte Produkte schlägt die App bei Open Food Facts nach und zeigt alle Werte in der Reihenfolge der Packung zum Vergleichen. Stimmt etwas nicht, lässt es sich gleich ändern. Passen Kalorien und Nährwerte nicht zusammen, steht das dabei; unmögliche Werte lassen sich nicht übernehmen. Unbekanntes bleibt unbekannt und wird nie zu 0.
+- **Ab dem zweiten Scan** geht es sofort zur Menge, ohne Abfrage und ohne Internet, mit der zuletzt verwendeten Menge. Eigene Korrekturen werden nie überschrieben, einen automatischen Abgleich gibt es nicht.
+- **Packung:** ¼, ½ und ganze Packung zum Antippen, mit Gramm. Fehlt die Größe, lässt sie sich einmal eintragen.
+- **Mehrere Barcodes je Lebensmittel,** jeder mit eigener Packungsgröße: beim Scannen über „Steht schon in meiner Liste“ oder beim Bearbeiten über „Barcode hinzufügen“. Zugeordnet wird nie von selbst, auch nicht bei gleichem Namen. Zwei Produkte mit gleichem Namen und anderer Rezeptur bleiben getrennt; die Liste zeigt dann ihre Kalorien dazu.
+- **Nicht gefunden oder kein Internet:** selbst anlegen, der Barcode wird gemerkt.
+- **Marke** als eigenes, freiwilliges Feld beim Lebensmittel („Skyr Natur, ja!“).
+- **Datenschutz:** Kein Kamerabild verlässt das Handy oder wird gespeichert. An Open Food Facts geht nur die Nummer eines Barcodes, den die App noch nicht kennt, nie eine eigene Eingabe.
+- **Schutzregeln:** Der Browser lässt die App nur noch mit ihrer eigenen Adresse und Open Food Facts sprechen und nur YouTube-Videos einbetten (`public/_headers`).
+- **Ladezeit:** Kamera, Erkennung und Abfrage (rund 0,4 MB) lädt der Browser erst beim ersten Scan oder im Hintergrund, danach geht der Scanner auch offline. Der Start der App wächst um rund 6 kB.
+- **Backup-Format 6:** Marke, Barcodes mit Packungsgröße und Quelle als freiwillige Felder, Datenbank unverändert (Version 4). Ältere Backups bleiben importierbar; ein neues Backup lässt sich in 1.10.1 und älter nicht importieren. Geteilte Lebensmittel bringen Marke und Barcodes mit; 1.10.1 kann sie weiterhin übernehmen, ohne diese Angaben.
+
 ## 1.10.1 – 2026-12-25
 
 - **Backup schützt das Essen:** Ein Import ersetzt nur noch, was das Backup überhaupt kennen kann. Stammt die Datei aus der Zeit vor Essen, Wasser oder Körperwerten, bleiben diese Bereiche auf dem Gerät stehen (vorher wurden sie geleert).

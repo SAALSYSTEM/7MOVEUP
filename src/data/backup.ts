@@ -2,6 +2,9 @@ import { z } from "zod";
 
 import { BODY_REGIONS, EQUIPMENT, MEALS, PIECE_KINDS, TRACKING_TYPES, type CustomEquipmentKey } from "@/domain/types";
 
+// Prüfen ohne eval: Das erlauben die Schutzregeln (public/_headers) ohnehin nicht, so wird es gar nicht erst versucht.
+z.config({ jitless: true });
+
 export const BACKUP_APP_ID = "7MOVEUP";
 /**
  * 1 = V1 (Profil, Übungen, Notizen, Pläne, Trainings, Einstellungen)

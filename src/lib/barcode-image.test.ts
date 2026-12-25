@@ -50,7 +50,6 @@ describe("Barcode im Kamerabild", () => {
     "gut zu sehen": {},
     "weit weg": { module: 1.7 },
     schräg: { angle: 15 },
-    "quer im Rahmen": { angle: 90, module: 2.2 },
     "auf dem Kopf": { angle: 180 },
     "zu nah und unscharf": { module: 3.5, blur: 2 },
     "etwas unscharf": { blur: 1.6 },

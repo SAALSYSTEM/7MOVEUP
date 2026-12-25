@@ -13,6 +13,11 @@ import { scanSignal } from "@/services/feedback";
 const PAUSE_MS = 60;
 /** so lange ohne Treffer, dann hilft ein Tipp */
 const SLOW_MS = 7000;
+/**
+ * So viel von der schmalen Seite des Kamerabilds füllt den Rahmen. Bei einem Drittel ist ein Barcode dann passend groß,
+ * wenn das Handy etwa 15 cm entfernt ist – näher dran können viele nicht mehr scharf stellen.
+ */
+const FRAME_SHARE = 1 / 3;
 /** gelesen wird etwas mehr als der Rahmen: niemand zielt genau */
 const MARGIN = { width: 1.6, height: 1.25 };
 
@@ -47,6 +52,7 @@ export function BarcodeCamera({ onClose, onType, onCode, message }: Props) {
   const [slow, setSlow] = useState(false);
   /** fehlt, wenn das Handy kein Licht anbietet */
   const [light, setLight] = useState<boolean>();
+  const [zoom, setZoom] = useState(1);
 
   useEffect(() => {
     const onVisibility = () => setVisible(!document.hidden);
@@ -58,10 +64,12 @@ export function BarcodeCamera({ onClose, onType, onCode, message }: Props) {
     };
     document.addEventListener("visibilitychange", onVisibility);
     document.addEventListener("keydown", onKey, true);
+    const previouslyFocused = document.activeElement as HTMLElement | null;
     panelRef.current?.focus();
     return () => {
       document.removeEventListener("visibilitychange", onVisibility);
       document.removeEventListener("keydown", onKey, true);
+      previouslyFocused?.focus?.();
     };
   }, []);
 
@@ -69,7 +77,7 @@ export function BarcodeCamera({ onClose, onType, onCode, message }: Props) {
     if (!visible || found) return;
     let stopped = false;
     let stream: MediaStream | undefined;
-    let slowTimer: number | undefined;
+    const slowTimer = window.setTimeout(() => setSlow(true), SLOW_MS);
     const stop = () => {
       stopped = true;
       window.clearTimeout(slowTimer);
@@ -91,11 +99,11 @@ export function BarcodeCamera({ onClose, onType, onCode, message }: Props) {
       setLight((track.getCapabilities?.() as { torch?: boolean } | undefined)?.torch ? false : undefined);
 
       const readBarcode = await reader;
-      slowTimer = window.setTimeout(() => setSlow(true), SLOW_MS);
       const canvas = document.createElement("canvas");
       let last: string | undefined;
-      while (!stopped) {
-        const image = frameRef.current ? cutOut(video, frameRef.current, canvas) : undefined;
+      // jedes zweite Bild um 90° gedreht: auf Flaschen und Bechern stehen Barcodes oft hochkant
+      for (let turned = false; !stopped; turned = !turned) {
+        const image = frameRef.current ? cutOut(video, frameRef.current, canvas, turned) : undefined;
         const code = image && (await readBarcode(image));
         if (stopped) return;
         // erst zweimal dieselbe Nummer zählt, ein einzelner Lesefehler nicht
@@ -128,16 +136,25 @@ export function BarcodeCamera({ onClose, onType, onCode, message }: Props) {
     }
   };
 
-  // Beide Bilder sind doppelt so groß wie der Bildschirm: Der Barcode füllt den Rahmen dann schon aus etwa 15 cm.
-  // Näher dran können viele Handys nicht mehr scharf stellen.
-  const picture = "absolute inset-0 h-full w-full scale-200 object-cover";
+  /** nach dem Start der Kamera und falls sich ihr Format ändert */
+  const fitFrame = () => {
+    const video = videoRef.current;
+    const frame = frameRef.current;
+    if (!video?.videoWidth || !frame) return;
+    const { videoWidth, videoHeight } = video;
+    const wanted = frame.clientWidth / (Math.min(videoWidth, videoHeight) * FRAME_SHARE);
+    // so groß zeigt object-cover einen Kamerapunkt von sich aus
+    const cover = Math.max(video.clientWidth / videoWidth, video.clientHeight / videoHeight);
+    setZoom(Math.max(1, wanted / cover));
+  };
+  const picture = "absolute inset-0 h-full w-full object-cover";
 
   return createPortal(
     <div ref={panelRef} role="dialog" aria-modal="true" aria-label={t("scan.title")} tabIndex={-1} className="fixed inset-0 z-[75] flex flex-col overflow-hidden bg-[#0d0d0e] outline-none">
-      <video ref={videoRef} autoPlay playsInline muted className={cn(picture, problem && "invisible")} aria-hidden />
-      <canvas ref={stillRef} className={cn(picture, !found && "invisible")} aria-hidden />
+      <video ref={videoRef} autoPlay playsInline muted onLoadedMetadata={fitFrame} onResize={fitFrame} className={cn(picture, problem && "invisible")} style={{ scale: zoom }} aria-hidden />
+      <canvas ref={stillRef} className={cn(picture, !found && "invisible")} style={{ scale: zoom }} aria-hidden />
 
-      <div className="relative z-10 flex items-center justify-between px-3 pt-[calc(env(safe-area-inset-top)+12px)]">
+      <div className="relative z-10 flex items-center justify-between bg-linear-to-b from-[#0d0d0e]/85 px-3 pb-5 pt-[calc(env(safe-area-inset-top)+12px)]">
         <RoundButton label={t("common.close")} onClick={onClose}>
           <X size={21} aria-hidden />
         </RoundButton>
@@ -170,7 +187,7 @@ export function BarcodeCamera({ onClose, onType, onCode, message }: Props) {
         )}
       </div>
 
-      <div className="relative z-10 flex flex-col gap-3.5 px-5 pb-[calc(env(safe-area-inset-bottom)+20px)] text-center">
+      <div className="relative z-10 flex flex-col gap-3.5 bg-linear-to-t from-[#0d0d0e] via-[#0d0d0e]/85 px-5 pb-[calc(env(safe-area-inset-bottom)+20px)] pt-8 text-center">
         {!problem && (
           // Platz für zwei Zeilen, damit der Rahmen beim längeren Tipp nicht springt
           <p className="flex min-h-11 items-end justify-center text-base font-bold leading-snug text-balance" aria-live="polite">
@@ -203,23 +220,29 @@ function RoundButton({ label, active, ...props }: { label: string; active?: bool
   );
 }
 
-/** Der Teil des Kamerabilds, der im Rahmen zu sehen ist, in voller Auflösung der Kamera */
-function cutOut(video: HTMLVideoElement, frame: HTMLElement, canvas: HTMLCanvasElement): Pixels | undefined {
+/**
+ * Der Teil des Kamerabilds, der im Rahmen zu sehen ist, in voller Auflösung der Kamera. `turned`: ein gleich großer,
+ * aber hochkant stehender Ausschnitt derselben Stelle, um 90° gedreht – die Striche stehen dann wieder senkrecht.
+ */
+function cutOut(video: HTMLVideoElement, frame: HTMLElement, canvas: HTMLCanvasElement, turned: boolean): Pixels | undefined {
   const { videoWidth, videoHeight } = video;
   if (!videoWidth || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return undefined;
   const shown = video.getBoundingClientRect();
   const target = frame.getBoundingClientRect();
   // object-cover: ein Kamerapunkt ist auf dem Bildschirm so groß
   const scale = Math.max(shown.width / videoWidth, shown.height / videoHeight);
-  const width = Math.min(videoWidth, Math.round((target.width * MARGIN.width) / scale));
-  const height = Math.min(videoHeight, Math.round((target.height * MARGIN.height) / scale));
-  const offset = (a: DOMRect, b: DOMRect, start: "left" | "top", size: "width" | "height") => (a[start] + a[size] / 2 - b[start] - b[size] / 2) / scale;
-  const x = Math.min(videoWidth - width, Math.max(0, videoWidth / 2 + offset(target, shown, "left", "width") - width / 2));
-  const y = Math.min(videoHeight - height, Math.max(0, videoHeight / 2 + offset(target, shown, "top", "height") - height / 2));
+  const shortSide = Math.min(videoWidth, videoHeight);
+  const width = Math.min(shortSide, Math.round((target.width * MARGIN.width) / scale));
+  const height = Math.min(shortSide, Math.round((target.height * MARGIN.height) / scale));
+  // Mitte des Rahmens im Kamerabild
+  const x = videoWidth / 2 + (target.left + target.width / 2 - shown.left - shown.width / 2) / scale;
+  const y = videoHeight / 2 + (target.top + target.height / 2 - shown.top - shown.height / 2) / scale;
   canvas.width = width;
   canvas.height = height;
   const context = canvas.getContext("2d", { willReadFrequently: true })!;
-  context.drawImage(video, x, y, width, height, 0, 0, width, height);
+  context.translate(width / 2, height / 2);
+  if (turned) context.rotate(Math.PI / 2);
+  context.drawImage(video, -x, -y);
   return context.getImageData(0, 0, width, height);
 }
 

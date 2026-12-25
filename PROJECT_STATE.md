@@ -69,7 +69,7 @@ Der Kalender hat keinen eigenen Navigationspunkt; er öffnet sich über „Kalen
 
 ### Essen
 
-- **Reihenfolge beim Eintragen:** eigene Liste (`foods`, zuletzt benutzt zuerst) → Grunddatenbank (liegt der App bei, offline) → selbst anlegen. Nichts wird online abgefragt. Wer etwas aus der Grunddatenbank einträgt, hat es danach in der eigenen Liste (`id` = `bls-<Code>`), samt letzter Menge und Stückgewicht.
+- **Reihenfolge beim Eintragen:** eigene Liste (`foods`, zuletzt benutzt zuerst) → Grunddatenbank (liegt der App bei, offline) → selbst anlegen. Online abgefragt wird nur ein unbekannter Barcode. Wer etwas aus der Grunddatenbank einträgt, hat es danach in der eigenen Liste (`id` = `bls-<Code>`), samt letzter Menge und Stückgewicht.
 - **Einträge und Zutaten speichern ihre Werte selbst** (`FoodPortion`: Name, Werte je 100 g/ml, Stückgewicht, Menge). Deshalb bleiben alte Tage richtig, wenn ein Lebensmittel geändert oder gelöscht wird. Rezepte übernehmen geänderte Werte ihrer Zutaten (`updateIngredient`), Tage nie.
 - **Rezept = Lebensmittel mit Zutaten:** `per100` und `piece` (eine Portion) werden beim Speichern berechnet, dadurch gibt es nur eine Mengenlogik. Rezepte in Rezepten gibt es nicht. `cookedWeight?` (Gewicht nach dem Kochen) ersetzt beim Verteilen die Summe der Zutaten: Es ändert die Werte je 100 g und das Gewicht einer Portion, nie die Kalorien einer Portion.
 - **„Wie gestern“** gibt es höchstens einmal: für die nächste offene Hauptmahlzeit nach der letzten eingetragenen (`suggestMeal`, schaut 14 Tage zurück). Menge von damals, Werte von heute.
@@ -77,6 +77,12 @@ Der Kalender hat keinen eigenen Navigationspunkt; er öffnet sich über „Kalen
 - **Wasser** (`WaterCard`, `waterGlasses`, `tapGlass`): eine Menge in ml je Tag, angezeigt als Gläser in der Größe aus dem Ziel. Zählt nicht in Kalorien und Makros; Getränke mit Kalorien werden als Lebensmittel eingetragen.
 - **Zucker, gesättigte Fettsäuren, Ballaststoffe, Salz** (`EXTRA_NUTRIENTS`) sind freiwillig: fehlt = nicht bekannt, nie 0. Summen und Rezepte haben nur dann einen Wert, wenn alle Teile einen haben (`sumNutrition`); der Tag zeigt sonst das Minimum (`extrasOf`, „min.“). Bewusst ohne Zielwert; beim Zucker kennt die Datenbank nur den gesamten, auch den aus Obst und Milch. `complete-values.ts` trägt fehlende Angaben bei Eingaben aus 1.9.0 und 1.10.0 einmalig nach. Kommt eine weitere dazu: `EXTRA_NUTRIENTS`, Spalte in `base-foods.tsv`, `nutritionSchema`, Merker hochzählen.
 - **Grunddatenbank** (`src/data/seed/base-foods.tsv`): Auszug aus dem BLS 4.0, Quelle und Änderungen stehen in `base-foods.ts` und in der App unter Lebensmittel (Pflicht nach CC BY 4.0). Alltagsnamen, Zähleinheiten und Suchwörter: `everyday-foods.ts`. Wird erst beim ersten Suchen geladen.
+- **Barcode** (`scanner.tsx`, `barcode-camera.tsx`, `src/domain/barcode.ts`): Bekannter Barcode → sofort zur Menge, offline. Unbekannter → Open Food Facts → einmal prüfen (oder ändern) → speichern. Nicht gefunden, unvollständig oder kein Internet → Formular, der Barcode wird gemerkt.
+  - Jeder Barcode gehört zu genau einem Lebensmittel (`saveFood` nimmt ihn anderen weg) und hat seine eigene Packungsgröße (`Food.barcodes: { code, packWeight? }[]`). Die App ordnet nie nach Namen zu und führt nichts zusammen; „Steht schon in meiner Liste“ ist immer eine Entscheidung des Nutzers.
+  - Kein Abgleich mit Open Food Facts nach dem Bestätigen, auch nicht auf Knopfdruck. `origin: "openfoodfacts"` steht nur, solange die Nährwerte unverändert sind.
+  - Schnittstelle v2 (`open-food-facts.ts`): Aufbau eingefroren, v3 ändert sich noch. Die App nennt sich im Feld `X-User-Agent`. Grenze dort: 15 Abfragen pro Minute und Anschluss.
+  - Erkennung (`barcode-reader.ts`, `barcode-image.ts`): ZXing als WebAssembly, je Bild drei Versuche (geglättet, geschärft, roh), jedes zweite Bild um 90° gedreht. Erst zwei gleiche Lesungen zählen.
+  - Die Kamera ist aus, sobald etwas erkannt ist, das Fenster schließt oder die App in den Hintergrund geht.
 - **Teilen** (`src/lib/food-share.ts`): lesbare Nachricht mit kurzem Code am Ende. Bewusst kein Link: Auf dem iPhone würde er Safari öffnen, dessen Speicher von der App auf dem Home-Bildschirm getrennt ist.
 - Jedes Handy hat seine eigene Liste. Eine gemeinsame Liste bräuchte einen Server.
 
@@ -120,7 +126,7 @@ Typen: `src/domain/types.ts`. Jede Zeile gehört zu genau einem Profil (`profile
 | `WorkoutSession` | ein Training mit Sätzen/Zeiten (bei „Je Seite“ Zeilenpaare mit `side`); offenes Training inkl. laufender Timer |
 | `BodySettings` | Reihenfolge + aktiv je Messwert (`metrics`), eigene Messwerte (`custom`), `measureWeekdays` |
 | `BodyMeasurement` | `date` (lokal), `time?`, `values: { [messwertSchlüssel]: Zahl in Basiseinheit }` |
-| `Food` | eigenes oder gemerktes Lebensmittel bzw. Rezept (`kind`, `source`, `per100`, `piece?`, `ingredients?`, `portions?`, `cookedWeight?`, `lastAmount?`) |
+| `Food` | eigenes oder gemerktes Lebensmittel bzw. Rezept (`kind`, `source`, `origin?`, `brand?`, `barcodes?`, `per100`, `piece?`, `ingredients?`, `portions?`, `cookedWeight?`, `lastAmount?`) |
 | `FoodEntry` | ein Eintrag: `date` (lokal), `meal`, Menge und eigene Kopie der Nährwerte |
 | `FoodGoal` | `kcal`, `proteinG`, `fatPercent`, `waterMl?`, `glassMl?` |
 | `WaterDay` | `date` (lokal), `ml` |
@@ -140,11 +146,11 @@ IndexedDB-Datenbank `7moveup` über Dexie (`src/data/local/db.ts`):
 
 `meta` enthält das aktuelle Profil, `lastBackupAt` und `sugarAdded` (Stand der nachgetragenen Nährwerte: 1 = Zucker, 2 = alle vier Angaben).
 
-**Backup-Datei** (`src/data/backup.ts`, zod): `schemaVersion: 5` (Ballaststoffe, gesättigte Fettsäuren, Salz und `cookedWeight` als freiwillige Felder); seit Version 4 `waterDays`; seit Version 3 `foods`, `foodEntries` und `foodGoal?`; seit Version 2 zusätzlich `bodySettings?`, `measurements`, `settings.unitSystem?` und `settings.customEquipment?` (Geräte-Schlüssel an Übungen: Standard oder `equip-…`). Dateien mit `schemaVersion: 1` bis `4` werden weiterhin importiert. Import ersetzt die Daten des Profils, soweit die Version der Datei sie kennt; der Rest bleibt stehen. Version 1.2.0 lehnt Dateien mit Version 2 ab („neuere Version“), statt Daten still zu verlieren. „Je Seite“ ergänzt nur optionale Felder (`perSide`, `switchSec` am Plan und Ziel, `side` am Satz) – keine neue Schemaversion, alte Dateien bleiben gültig.
+**Backup-Datei** (`src/data/backup.ts`, zod): `schemaVersion: 6` (`brand`, `barcodes` und `origin` am Lebensmittel als freiwillige Felder); seit Version 5 Ballaststoffe, gesättigte Fettsäuren, Salz und `cookedWeight`; seit Version 4 `waterDays`; seit Version 3 `foods`, `foodEntries` und `foodGoal?`; seit Version 2 zusätzlich `bodySettings?`, `measurements`, `settings.unitSystem?` und `settings.customEquipment?` (Geräte-Schlüssel an Übungen: Standard oder `equip-…`). Dateien mit `schemaVersion: 1` bis `5` werden weiterhin importiert. Import ersetzt die Daten des Profils, soweit die Version der Datei sie kennt; der Rest bleibt stehen. Version 1.2.0 lehnt Dateien mit Version 2 ab („neuere Version“), statt Daten still zu verlieren. „Je Seite“ ergänzt nur optionale Felder (`perSide`, `switchSec` am Plan und Ziel, `side` am Satz) – keine neue Schemaversion, alte Dateien bleiben gültig.
 
 ## Tests
 
-- `npm test` – Vitest: Domänenlogik (Kalender, Progression, Körperwerte, Zeiträume, Statistik, Backup-Hinweis), Essen (Rechnen, Nährwerte, Wasser, Suche, Teilen), Backup-Round-Trip v1 bis v5 und was ein Import verändert, Dexie-Upgrade und Rückweg (fake-indexeddb).
+- `npm test` – Vitest: Domänenlogik (Kalender, Progression, Körperwerte, Zeiträume, Statistik, Backup-Hinweis), Essen (Rechnen, Nährwerte, Wasser, Suche, Teilen), Barcode (Prüfziffer, Zuordnung, Antworten von Open Food Facts, Erkennung an künstlich verschlechterten Bildern), Backup-Round-Trip v1 bis v6 und was ein Import verändert, Dexie-Upgrade und Rückweg (fake-indexeddb).
 - `npm run build` – Typecheck + Build; `npm run lint` – oxlint.
 - End-to-End-Prüfskripte (Playwright) liegen lokal unter `marketing-video/work/` (nicht eingecheckt).
 
@@ -152,5 +158,5 @@ IndexedDB-Datenbank `7moveup` über Dexie (`src/data/local/db.ts`):
 
 1. Neue Entwicklungsstufen wieder auf einem Feature-Branch (Cloudflare-Preview), `main` erst nach Freigabe.
 2. Marketing-Video neu rendern, wenn der Launch vorbereitet wird (Navigation hat sich geändert; die Szene „Merkt sich alles“ zeigt noch den alten Hinweis „Steigerung möglich · +2 kg“, den es seit 1.8.0 nicht mehr gibt).
-3. Essen weiter: Barcode und Online-Suche (Open Food Facts), dazu eine Content Security Policy; Supplements; Wochen- und Monatsschnitt (nur Tage mit Einträgen); Nährwerttabelle fotografieren, zuerst mit der Texterkennung des iPhones statt KI; KI-Foto vom Teller zuletzt. Jeder Schritt einzeln und erst nach Absprache.
+3. Essen weiter: Supplements; Wochen- und Monatsschnitt (nur Tage mit Einträgen); KI-Foto fürs Essengehen und als Tipphilfe für Zutaten (Gemini), erst nach einem Test mit Gerichten, deren Werte bekannt sind. Jeder Schritt einzeln und erst nach Absprache.
 4. Bewusst **noch nicht**: Blutwerte, Supabase/Accounts/Cloud-Sync, Planarchive, Dashboards.
