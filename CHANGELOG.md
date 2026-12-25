@@ -2,7 +2,7 @@
 
 Alle nennenswerten Änderungen an 7MOVEUP. Neueste oben.
 
-## Unveröffentlicht
+## 1.9.0 – 2026-12-25
 
 - **Essen ist da:** Der Bereich „Essen“ ersetzt den Platzhalter. **Heute** zeigt, wie viele Kalorien noch übrig sind, den Stand von Eiweiß, Kohlenhydraten und Fett und eine Zeile je Mahlzeit (Frühstück, Mittagessen, Abendessen, Snacks). Antippen klappt die Einträge auf; dort lässt sich die Menge ändern oder der Eintrag löschen. Mit den Pfeilen geht es zu anderen Tagen, auch zum Nachtragen.
 - **Schnell eintragen:** Erst kommen die eigenen Lebensmittel (zuletzt benutzte zuerst), dann die Grunddatenbank. Was einmal eingetragen wurde, steht danach in der eigenen Liste; das Plus nimmt gleich die letzte Menge. Die nächste offene Mahlzeit bietet „Wie gestern“ mit einem Tipp an. „Rückgängig“ steht im Hinweis.

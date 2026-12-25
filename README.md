@@ -112,5 +112,5 @@ Die GitHub-Pages-Vorschau (`.github/workflows/deploy-pages.yml`) baut mit `BASE_
 
 ## Status
 
-- Veröffentlicht: 1.8.1 (Cloudflare Workers, `main`) – Sicherheitsupdates, siehe `CHANGELOG.md`.
+- Veröffentlicht: 1.9.0 (Cloudflare Workers, `main`) – Essen, siehe `CHANGELOG.md`.
 - Supabase ist bewusst nicht angebunden; die Repository-Schicht ist dafür vorbereitet.
