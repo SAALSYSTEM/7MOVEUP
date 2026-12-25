@@ -3,10 +3,11 @@ import "fake-indexeddb/auto";
 import Dexie from "dexie";
 import { describe, expect, it } from "vitest";
 
+import { backupReminder } from "@/domain/backup-reminder";
 import { portionNutrition, recipeValues, toPortion, totalOf } from "@/domain/food";
 import type { FoodPortion } from "@/domain/types";
 
-import { parseBackup } from "./backup";
+import { BACKUP_SCHEMA_VERSION, parseBackup } from "./backup";
 import { addMissingSugar } from "./local/add-sugar";
 import { MoveUpDatabase } from "./local/db";
 import { createLocalBackupService } from "./local/local-backup";
@@ -268,24 +269,84 @@ describe("Backup mit Essen", () => {
     expect(again.waterDays.map(({ date, ml }) => ({ date, ml }))).toEqual([{ date: "2026-12-24", ml: 1800 }, { date: "2026-12-25", ml: 400 }]);
   });
 
-  it("ein Backup aus 1.8.1 (Format 2) bleibt importierbar", async () => {
-    const { food, backup } = freshDb("food-import-v2");
-    await food.addEntries("2026-12-25", "lunch", [nut]);
-    const file = { ...JSON.parse(JSON.stringify(await backup.exportCurrentProfile())), schemaVersion: 2 };
-    for (const key of ["foods", "foodEntries", "foodGoal", "waterDays"]) delete file[key];
-    const parsed = parseBackup(JSON.stringify(file));
-    expect(parsed.ok).toBe(true);
-    if (!parsed.ok) return;
-    await backup.importReplacingCurrentProfile(parsed.backup);
-    expect(await food.getFoods()).toEqual([]); // ersetzen = alles, wie bei den Körperwerten
-    expect(await food.getEntries("2026-01-01", "2026-12-31")).toEqual([]);
+  /** Datei, wie sie eine ältere Version geschrieben hätte */
+  const older = (file: object, schemaVersion: number, missing: string[]) => {
+    const copy = { ...JSON.parse(JSON.stringify(file)), schemaVersion };
+    for (const key of missing) delete copy[key];
+    const parsed = parseBackup(JSON.stringify(copy));
+    if (!parsed.ok) throw new Error(JSON.stringify(parsed.error));
+    return parsed.backup;
+  };
+  const state = async ({ food }: ReturnType<typeof freshDb>) => ({
+    foods: await food.getFoods(),
+    entries: await food.getEntries("2026-01-01", "2026-12-31"),
+    goal: await food.getGoal(),
+    water: await food.getWater("2026-12-25"),
+  });
+
+  it("ein Backup von vor dem Essen (Format 2) lässt Essen, Rezepte, Ziel und Wasser stehen", async () => {
+    const target = freshDb("food-import-v2");
+    const { food, backup, repos } = target;
+    const file = older(await backup.exportCurrentProfile(), 2, ["foods", "foodEntries", "foodGoal", "waterDays"]);
+    await pause();
+    await repos.body.saveMeasurement({ date: "2026-12-25", values: { weight: 80 } });
+    await food.saveFood(recipe([skyr, nut]));
+    await food.addEntries("2026-12-25", "lunch", [nut, skyr]);
+    await food.saveGoal({ kcal: 1800, proteinG: 150, fatPercent: 30, waterMl: 2500, glassMl: 200 });
+    await food.setWater("2026-12-25", 600);
+    const before = await state(target);
+    expect(before.foods).toHaveLength(3);
+
+    expect(await backup.getImportImpact(file)).toEqual({ lost: [{ area: "measurements", count: 1 }], kept: ["food", "water"] });
+    await backup.importReplacingCurrentProfile(file);
+    expect(await state(target)).toEqual(before);
+    expect(await repos.body.getMeasurements()).toEqual([]); // die kennt Format 2
+    // das Backup ist älter als das Essen: „Heute“ empfiehlt gleich ein neues
+    const info = await backup.getBackupInfo();
+    expect(backupReminder(info)).toMatchObject({ recommended: true, foodMissing: true });
+  });
+
+  it("ein Backup aus 1.9.0 (Format 3) ersetzt das Essen, lässt aber Wasser, Trinkziel und Glasgröße stehen", async () => {
+    const target = freshDb("food-import-v3");
+    const { food, backup } = target;
+    await food.addEntries("2026-12-24", "lunch", [nut]);
+    await food.saveGoal({ kcal: 1800, proteinG: 150, fatPercent: 30 });
+    const file = older(await backup.exportCurrentProfile(), 3, ["waterDays"]);
+    await pause();
+    await food.addEntries("2026-12-25", "lunch", [skyr, skyr]);
+    await food.saveGoal({ kcal: 2200, proteinG: 120, fatPercent: 25, waterMl: 2500, glassMl: 200 });
+    await food.setWater("2026-12-25", 600);
+
+    expect(await backup.getImportImpact(file)).toEqual({ lost: [{ area: "foodEntries", count: 2 }, { area: "foods", count: 1 }], kept: ["water"] });
+    await backup.importReplacingCurrentProfile(file);
+    const after = await state(target);
+    expect(after.entries.map((e) => e.name)).toEqual(["Paranuss"]);
+    expect(after.goal).toMatchObject({ kcal: 1800, proteinG: 150, fatPercent: 30, waterMl: 2500, glassMl: 200 });
+    expect(after.water).toBe(600);
+  });
+
+  it("sagt vor dem Import, was neuer ist als das Backup – beim gleichen Stand nichts", async () => {
+    const { food, backup } = freshDb("food-import-impact");
+    const [first] = await food.addEntries("2026-12-25", "lunch", [nut, skyr]);
+    await food.setWater("2026-12-25", 250);
+    const file = older(await backup.exportCurrentProfile(), BACKUP_SCHEMA_VERSION, []);
+    expect(await backup.getImportImpact(file)).toEqual({ lost: [], kept: [] });
+    await pause();
+    await food.updateEntry(first.id, { amount: 3, unit: "piece", piece: first.piece }); // geändert
+    await food.addEntries("2026-12-26", "lunch", [skyr]); // neu
+    await food.setWater("2026-12-25", 500);
+    const { lost, kept } = await backup.getImportImpact(file);
+    expect(kept).toEqual([]);
+    expect(lost.filter(({ area }) => area !== "foods")).toEqual([{ area: "foodEntries", count: 2 }, { area: "waterDays", count: 1 }]);
+    // auf einem neuen Handy gibt es nichts zu verlieren
+    expect(await freshDb("food-import-empty").backup.getImportImpact(file)).toEqual({ lost: [], kept: [] });
   });
 
   it("Essen zählt beim Backup-Hinweis als neue Daten", async () => {
     const { food, backup } = freshDb("food-backup-info");
     expect(await backup.getBackupInfo()).toEqual({ lastBackupAt: undefined, firstDataAt: undefined, lastDataAt: undefined });
     const [entry] = await food.addEntries("2026-12-25", "lunch", [nut]);
-    expect(await backup.getBackupInfo()).toMatchObject({ firstDataAt: entry.createdAt, lastDataAt: entry.createdAt });
+    expect(await backup.getBackupInfo()).toMatchObject({ firstDataAt: entry.createdAt, lastDataAt: entry.createdAt, firstFoodAt: entry.createdAt });
     await pause();
     await food.setWater("2026-12-25", 250);
     expect((await backup.getBackupInfo()).lastDataAt! > entry.createdAt).toBe(true);

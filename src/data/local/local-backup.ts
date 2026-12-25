@@ -1,5 +1,6 @@
-import { BACKUP_APP_ID, BACKUP_SCHEMA_VERSION, type BackupFile } from "@/data/backup";
+import { BACKUP_APP_ID, BACKUP_SCHEMA_VERSION, backupScope, type BackupFile } from "@/data/backup";
 import { notifyDataChanged } from "@/data/events";
+import { importImpact, type ImportImpact } from "@/data/import-impact";
 import { normalizeBodySettings } from "@/domain/body";
 import type {
   BodyMeasurement,
@@ -25,12 +26,16 @@ export type BackupInfo = {
   /** frühester / spätester Zeitpunkt eigener Daten – für den Backup-Hinweis */
   firstDataAt?: string;
   lastDataAt?: string;
+  /** frühester Zeitpunkt beim Essen: liegt er nach dem letzten Backup, ist es noch gar nicht gesichert */
+  firstFoodAt?: string;
 };
 
 export interface BackupService {
   /** Export enthält ausschließlich das aktuelle lokale Profil und dessen Daten. */
   exportCurrentProfile(): Promise<BackupFile>;
-  /** Ersetzt alle Daten des aktuellen lokalen Profils durch das Backup. */
+  /** Was ein Import dieser Datei auf dem Gerät verändern würde – für die Rückfrage davor. */
+  getImportImpact(backup: BackupFile): Promise<ImportImpact>;
+  /** Ersetzt die Daten des aktuellen lokalen Profils durch das Backup. Was die Datei noch nicht kennt, bleibt stehen. */
   importReplacingCurrentProfile(backup: BackupFile): Promise<void>;
   /** nach erfolgreichem Export aufrufen */
   markBackupCreated(at?: string): Promise<void>;
@@ -38,7 +43,7 @@ export interface BackupService {
 }
 
 export function createLocalBackupService(db: MoveUpDatabase, repos: LocalRepositories): BackupService {
-  return {
+  const service: BackupService = {
     async exportCurrentProfile() {
       const profileId = await repos.currentProfileId();
       const [profile, settings, customExercises, exerciseNotes, plans, sessions, bodySettings, measurements, foods, foodEntries, foodGoal, waterDays] =
@@ -80,7 +85,12 @@ export function createLocalBackupService(db: MoveUpDatabase, repos: LocalReposit
       };
     },
 
+    async getImportImpact(backup) {
+      return importImpact(await service.exportCurrentProfile(), backup);
+    },
+
     async importReplacingCurrentProfile(backup) {
+      const scope = backupScope(backup);
       const profileId = await repos.currentProfileId();
       const timestamp = new Date().toISOString();
 
@@ -106,12 +116,15 @@ export function createLocalBackupService(db: MoveUpDatabase, repos: LocalReposit
           await db.exerciseNotes.where("profileId").equals(profileId).delete();
           await db.plans.where("profileId").equals(profileId).delete();
           await db.sessions.where("profileId").equals(profileId).delete();
-          await db.measurements.where("profileId").equals(profileId).delete();
-          await db.bodySettings.delete(profileId);
-          await db.foods.where("profileId").equals(profileId).delete();
-          await db.foodEntries.where("profileId").equals(profileId).delete();
-          await db.foodGoals.delete(profileId);
-          await db.waterDays.where("profileId").equals(profileId).delete();
+          if (scope.body) {
+            await db.measurements.where("profileId").equals(profileId).delete();
+            await db.bodySettings.delete(profileId);
+          }
+          if (scope.food) {
+            await db.foods.where("profileId").equals(profileId).delete();
+            await db.foodEntries.where("profileId").equals(profileId).delete();
+          }
+          if (scope.water) await db.waterDays.where("profileId").equals(profileId).delete();
 
           const current = await db.profiles.get(profileId);
           await db.profiles.put({
@@ -121,7 +134,9 @@ export function createLocalBackupService(db: MoveUpDatabase, repos: LocalReposit
             createdAt: current?.createdAt ?? backup.profile.createdAt,
             updatedAt: timestamp,
           });
-          await db.settings.put({ profileId, ...backup.settings, updatedAt: timestamp });
+          // Einheit und eigene Geräte kamen mit Version 2
+          const settings = scope.body ? undefined : await db.settings.get(profileId);
+          await db.settings.put({ ...settings, profileId, ...backup.settings, updatedAt: timestamp });
 
           await db.customExercises.bulkPut(
             backup.customExercises.map((e): Exercise => ({ ...e, builtIn: false, profileId })),
@@ -144,11 +159,17 @@ export function createLocalBackupService(db: MoveUpDatabase, repos: LocalReposit
           await db.measurements.bulkPut(backup.measurements.map((m): BodyMeasurement => ({ ...m, profileId })));
           await db.foods.bulkPut(backup.foods.map((f): Food => ({ ...f, profileId })));
           await db.foodEntries.bulkPut(backup.foodEntries.map((e): FoodEntry => ({ ...e, profileId })));
-          if (backup.foodGoal) await db.foodGoals.put({ ...backup.foodGoal, profileId });
+          if (backup.foodGoal) {
+            // Trinkziel und Glasgröße gibt es erst seit Version 4
+            const { waterMl, glassMl } = (!scope.water && (await db.foodGoals.get(profileId))) || {};
+            await db.foodGoals.put({ waterMl, glassMl, ...backup.foodGoal, profileId });
+          } else if (scope.water) {
+            await db.foodGoals.delete(profileId);
+          }
           await db.waterDays.bulkPut(backup.waterDays.map((w): WaterDay => ({ ...w, profileId })));
           await db.meta.delete(SUGAR_ADDED_KEY);
 
-          // Die Daten entsprechen jetzt genau diesem Backup
+          // Der Stand ist jetzt der von diesem Backup
           await db.meta.put({ key: LAST_BACKUP_KEY, value: backup.exportedAt });
         },
       );
@@ -194,7 +215,9 @@ export function createLocalBackupService(db: MoveUpDatabase, repos: LocalReposit
         ...rows.flatMap((row) => (row ? [row.updatedAt] : [])),
       ].filter(Boolean);
       stamps.sort();
-      return { lastBackupAt: meta?.value, firstDataAt: stamps[0], lastDataAt: stamps.at(-1) };
+      const foodStamps = [...foods.map((f) => f.createdAt), ...rows.flatMap((row) => (row ? [row.updatedAt] : []))].sort();
+      return { lastBackupAt: meta?.value, firstDataAt: stamps[0], lastDataAt: stamps.at(-1), firstFoodAt: foodStamps[0] };
     },
   };
+  return service;
 }

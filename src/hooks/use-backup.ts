@@ -9,14 +9,14 @@ import { useData } from "@/hooks/use-data";
 import { useToday } from "@/hooks/use-today";
 import { deliverFile, slug } from "@/services/backup-file";
 
-/** Backup erstellen (Teilen/Download) und Zeitpunkt merken – nur wenn nicht abgebrochen. */
+/** Backup erstellen (Teilen/Download) und Zeitpunkt merken – nur wenn nicht abgebrochen. Liefert, ob gesichert wurde. */
 export function useBackupExport() {
   const { t } = useApp();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
 
-  const exportBackup = async () => {
-    if (busy) return;
+  const exportBackup = async (): Promise<boolean> => {
+    if (busy) return false;
     setBusy(true);
     try {
       const backup = await backupService.exportCurrentProfile();
@@ -24,9 +24,10 @@ export function useBackupExport() {
       const fileName = `7moveup${namePart}-backup-${format(new Date(), "yyyy-MM-dd")}.json`;
       const file = new File([JSON.stringify(backup, null, 2)], fileName, { type: "application/json" });
       const result = await deliverFile(file);
-      if (result === "cancelled") return;
+      if (result === "cancelled") return false;
       await backupService.markBackupCreated(backup.exportedAt);
       toast(t("more.exported"));
+      return true;
     } finally {
       setBusy(false);
     }

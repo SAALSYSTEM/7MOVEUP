@@ -256,10 +256,14 @@ describe("Körperwerte: Datenbank-Version 2 und Backup-Format 2", () => {
     expect(parsed.backup.measurements).toEqual([]);
     const { repos, backup } = freshDb("import-v1");
     await repos.body.saveMeasurement({ date: "2026-10-02", values: { weight: 70 } });
+    await repos.settings.update({ unitSystem: "imperial" });
+    expect(await backup.getImportImpact(parsed.backup)).toEqual({ lost: [], kept: ["body"] });
     await backup.importReplacingCurrentProfile(parsed.backup);
+    expect((await repos.settings.get()).unitSystem).toBe("imperial");
     expect((await repos.plans.getAll()).map((p) => p.name)).toEqual(["Tag 1"]);
     expect((await repos.settings.get()).hapticsEnabled).toBe(false);
-    expect(await repos.body.getMeasurements()).toEqual([]); // ersetzen = auch Körperwerte
+    // Körperwerte kennt Format 1 noch nicht: sie bleiben stehen
+    expect((await repos.body.getMeasurements()).map((m) => m.values)).toEqual([{ weight: 70 }]);
     expect((await backup.getBackupInfo()).lastBackupAt).toBe("2026-10-05T16:00:00.000Z");
   });
 

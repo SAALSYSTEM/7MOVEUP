@@ -260,6 +260,14 @@ export const backupSchema = z.object({
 
 export type BackupFile = z.infer<typeof backupSchema>;
 
+/**
+ * Was eine Datei dieser Version überhaupt enthalten kann. Den Rest lässt der Import stehen: Ein Backup aus der Zeit
+ * vor „Essen“ sagt nichts über das Essen aus und darf es deshalb auch nicht löschen.
+ */
+export function backupScope({ schemaVersion }: Pick<BackupFile, "schemaVersion">) {
+  return { body: schemaVersion >= 2, food: schemaVersion >= 3, water: schemaVersion >= 4 };
+}
+
 export type BackupParseError =
   | { kind: "invalid_json" }
   | { kind: "wrong_app" }

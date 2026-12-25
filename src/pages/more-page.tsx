@@ -1,5 +1,5 @@
 import { format } from "date-fns";
-import { ChevronRight, Download, HardDrive, Upload, Volume2 } from "lucide-react";
+import { ChevronRight, CircleCheck, Download, HardDrive, Upload, Volume2 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 
@@ -16,6 +16,7 @@ import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/components/ui/toast";
 import { backupService, profileRepository, settingsRepository } from "@/data";
 import { parseBackup, type BackupFile, type BackupParseError } from "@/data/backup";
+import type { ImportImpact } from "@/data/import-impact";
 import type { Language, UnitSystem } from "@/domain/types";
 import { asset } from "@/lib/asset";
 import { dateLocale } from "@/lib/dates";
@@ -41,7 +42,7 @@ export function MorePage() {
   }, [location.hash, location.pathname, navigate]);
   const [nameDraft, setNameDraft] = useState<string | null>(null);
   const name = nameDraft ?? profile.displayName ?? "";
-  const [pendingImport, setPendingImport] = useState<BackupFile | null>(null);
+  const [pendingImport, setPendingImport] = useState<{ file: BackupFile; impact: ImportImpact; open: boolean } | null>(null);
   const [importError, setImportError] = useState<{ error: BackupParseError | { kind: "read" } } | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -61,7 +62,7 @@ export function MorePage() {
     setImportError(null);
     try {
       const result = parseBackup(await file.text());
-      if (result.ok) setPendingImport(result.backup);
+      if (result.ok) setPendingImport({ file: result.backup, impact: await backupService.getImportImpact(result.backup), open: true });
       else setImportError({ error: result.error });
     } catch {
       setImportError({ error: { kind: "read" } });
@@ -70,12 +71,14 @@ export function MorePage() {
     }
   };
 
+  // Inhalt bleibt stehen, bis das Fenster zugefahren ist
+  const closeImport = () => setPendingImport((prev) => prev && { ...prev, open: false });
   const confirmImport = async () => {
     if (!pendingImport) return;
     setBusy(true);
     try {
-      await backupService.importReplacingCurrentProfile(pendingImport);
-      setPendingImport(null);
+      await backupService.importReplacingCurrentProfile(pendingImport.file);
+      closeImport();
       toast(t("more.imported"));
     } finally {
       setBusy(false);
@@ -283,34 +286,62 @@ export function MorePage() {
       </div>
 
       <ConfirmSheet
-        open={Boolean(pendingImport)}
-        onClose={() => setPendingImport(null)}
+        open={Boolean(pendingImport?.open)}
+        onClose={closeImport}
         title={t("more.importConfirmTitle")}
         description={t("more.importConfirmText")}
         confirmLabel={t("more.importReplace")}
         destructive
         onConfirm={() => void confirmImport()}
       >
-        {pendingImport && (
-          <Card className="p-4 text-sm">
-            <p className="font-bold">{pendingImport.profile.displayName || t("profile.fallback")}</p>
-            <p className="mt-1 text-muted">
-              {t("more.importSummary", {
-                plans: pendingImport.plans.length,
-                sessions: pendingImport.sessions.length,
-                exercises: pendingImport.customExercises.length,
-                notes: pendingImport.exerciseNotes.length,
-                measurements: pendingImport.measurements.length,
-                food: pendingImport.foods.length + pendingImport.foodEntries.length,
-              })}
-            </p>
-            <p className="mt-1 text-xs text-subtle">
-              {t("more.importExportedAt", { date: formatExportDate(pendingImport.exportedAt, language) })}
-            </p>
-          </Card>
-        )}
+        {pendingImport && <ImportPreview key={pendingImport.file.exportedAt} file={pendingImport.file} impact={pendingImport.impact} />}
       </ConfirmSheet>
     </Page>
+  );
+}
+
+/** Vor dem Import: was in der Datei steckt, was danach weg wäre und was stehen bleibt. */
+function ImportPreview({ file, impact }: { file: BackupFile; impact: ImportImpact }) {
+  const { t, language } = useApp();
+  const { exportBackup, busy } = useBackupExport();
+  const [saved, setSaved] = useState(false);
+  return (
+    <div className="space-y-2.5 text-sm">
+      <Card className="p-4">
+        <p className="font-bold">{t("more.importExportedAt", { date: formatExportDate(file.exportedAt, language) })}</p>
+        <p className="mt-1 text-muted">
+          {file.profile.displayName || t("profile.fallback")} · {t("more.importSummary", {
+            plans: file.plans.length,
+            sessions: file.sessions.length,
+            exercises: file.customExercises.length,
+            notes: file.exerciseNotes.length,
+            measurements: file.measurements.length,
+            food: file.foods.length + file.foodEntries.length,
+          })}
+        </p>
+      </Card>
+      {impact.lost.length > 0 && (
+        <div className="rounded-[20px] border border-danger/40 bg-danger/10 p-4">
+          <p className="font-bold text-danger">{t("more.importLost")}</p>
+          <p className="mt-1 font-semibold">{impact.lost.map(({ area, count }) => t(`more.importArea.${area}`, { count })).join(" · ")}</p>
+          {saved ? (
+            <p className="mt-3 flex items-center gap-2 font-semibold text-success">
+              <CircleCheck size={17} className="shrink-0" aria-hidden /> {t("more.importSaved")}
+            </p>
+          ) : (
+            <Button variant="secondary" className="mt-3 w-full" disabled={busy} onClick={() => void exportBackup().then(setSaved)}>
+              <Download size={17} aria-hidden /> {t("more.importSaveFirst")}
+            </Button>
+          )}
+        </div>
+      )}
+      {impact.kept.length > 0 && (
+        <p className="flex gap-2 px-1 leading-relaxed">
+          <CircleCheck size={17} className="mt-0.5 shrink-0 text-success" aria-hidden />
+          <span>{t("more.importKept", { areas: impact.kept.map((area) => t(`more.importKept.${area}`)).join(", ") })}</span>
+        </p>
+      )}
+    </div>
   );
 }
 

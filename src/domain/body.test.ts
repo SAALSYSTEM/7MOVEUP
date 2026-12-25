@@ -158,7 +158,7 @@ describe("Backup-Hinweis", () => {
   const now = new Date("2026-10-12T09:00:00+02:00");
 
   it("neues Gerät ohne eigene Daten: kein Hinweis", () => {
-    expect(backupReminder({ now })).toEqual({ show: false, recommended: false, daysSince: undefined });
+    expect(backupReminder({ now })).toEqual({ show: false, recommended: false, daysSince: undefined, foodMissing: false });
   });
 
   it("noch kein Backup: Zeile sofort, empfohlen erst 7 Tage nach den ersten Daten", () => {
@@ -168,8 +168,16 @@ describe("Backup-Hinweis", () => {
 
   it("empfohlen nur bei ≥ 7 Tagen UND neuen Daten seitdem", () => {
     const base = { now, firstDataAt: "2026-09-01T08:00:00Z", lastBackupAt: "2026-10-04T18:00:00Z" };
-    expect(backupReminder({ ...base, lastDataAt: "2026-10-10T08:00:00Z" })).toEqual({ show: true, recommended: true, daysSince: 8 });
+    expect(backupReminder({ ...base, lastDataAt: "2026-10-10T08:00:00Z" })).toEqual({ show: true, recommended: true, daysSince: 8, foodMissing: false });
     expect(backupReminder({ ...base, lastDataAt: "2026-10-03T08:00:00Z" }).recommended).toBe(false);
     expect(backupReminder({ ...base, lastBackupAt: "2026-10-07T18:00:00Z", lastDataAt: "2026-10-10T08:00:00Z" })).toMatchObject({ recommended: false, daysSince: 5 });
+  });
+
+  it("Essen, das noch in keinem Backup steckt: gleich empfohlen, nach dem nächsten Backup wieder ruhig", () => {
+    const base = { now, firstDataAt: "2026-09-01T08:00:00Z", lastDataAt: "2026-10-12T06:30:00Z", firstFoodAt: "2026-10-12T06:00:00Z" };
+    expect(backupReminder({ ...base, lastBackupAt: "2026-10-11T18:00:00Z" })).toMatchObject({ recommended: true, foodMissing: true, daysSince: 1 });
+    expect(backupReminder({ ...base, lastBackupAt: "2026-10-12T06:20:00Z" })).toMatchObject({ recommended: false, foodMissing: false });
+    // ganz ohne Backup bleibt es bei den 7 Tagen
+    expect(backupReminder({ now, firstDataAt: base.firstFoodAt, lastDataAt: base.firstFoodAt, firstFoodAt: base.firstFoodAt })).toMatchObject({ recommended: false, foodMissing: false });
   });
 });
