@@ -2,9 +2,7 @@
 
 Alle nennenswerten Änderungen an 7MOVEUP. Neueste oben.
 
-## Unveröffentlicht
-
-Branch `fix-sicherheitsupdates` – Preview-Test, noch keine Versionsnummer.
+## 1.8.1 – 2026-12-25
 
 - **Sicherheitsupdates:** Alle 13 Meldungen von `npm audit` sind geschlossen (jetzt 0). In der App selbst: React Router 7.18.8 und Zod 4.6.7. Nur beim Bauen verwendet: Vite 8.3.8 sowie cross-spawn, fast-uri, semver, serialize-javascript, terser und glob.
 - **glob:** steckt im PWA-Werkzeug `workbox-build`, das selbst noch die alte Version verlangt. `overrides` in `package.json` setzt die bereinigte Version 14 ein; der Eintrag kann entfallen, sobald `workbox-build` nachzieht. Die Liste der offline gespeicherten Dateien ist unverändert.

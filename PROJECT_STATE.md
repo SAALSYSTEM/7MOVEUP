@@ -1,6 +1,6 @@
 # 7MOVEUP – Projektstand
 
-Stand: Version 1.8.0 (`main`, Cloudflare-Produktion), freigegeben nach dem Test der Preview auf dem Handy. Änderungen: [`CHANGELOG.md`](CHANGELOG.md).
+Stand: Version 1.8.1 (`main`, Cloudflare-Produktion), freigegeben am 2026-12-25. Änderungen: [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Grundsätze
 
