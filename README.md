@@ -115,5 +115,5 @@ Die GitHub-Pages-Vorschau (`.github/workflows/deploy-pages.yml`) baut mit `BASE_
 
 ## Status
 
-- Veröffentlicht: 1.11.0 (Cloudflare Workers, `main`) – Barcode scannen, siehe `CHANGELOG.md`.
+- Veröffentlicht: 1.11.1 (Cloudflare Workers, `main`) – Name im Mengenfenster ändern, siehe `CHANGELOG.md`.
 - Supabase ist bewusst nicht angebunden; die Repository-Schicht ist dafür vorbereitet.

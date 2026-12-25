@@ -2,6 +2,12 @@
 
 Alle nennenswerten Änderungen an 7MOVEUP. Neueste oben.
 
+## 1.11.1 – 2026-12-25
+
+- **Name im Mengenfenster ändern:** Der Name oben lässt sich antippen (Stift), zum Beispiel um den Geschmack zu ergänzen. Das geht beim Hinzufügen, bei Zutaten im Rezept und bei Einträgen am Tag. Der neue Name gilt auch in der eigenen Liste und in allen Rezepten; andere Tage bleiben, wie sie sind. Die Marke bleibt erhalten, ein leeres Feld ändert nichts.
+- **Zutaten im Rezept:** Die ganze Zeile öffnet das Mengenfenster, nicht mehr nur der Knopf mit der Menge. Dort lassen sich Menge und Name ändern oder die Zutat entfernen.
+- Keine Änderung an Datenbank, Backup-Format oder vorhandenen Daten.
+
 ## 1.11.0 – 2026-12-25
 
 - **Barcode scannen:** oranger Knopf neben der Lebensmittelsuche, am Tag und bei den Zutaten im Rezept. Barcode in den Rahmen halten; sobald er erkannt ist, wird der Rahmen grün, es kommt ein kurzer Ton (nur wenn „Ton“ eingeschaltet ist) und die Kamera geht aus. Schräge, hochkant stehende, leicht unscharfe und schlecht beleuchtete Barcodes werden auch gelesen. Licht lässt sich einschalten, wenn das Handy es anbietet. Alternativ geht die Nummer von Hand.
