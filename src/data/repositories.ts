@@ -98,7 +98,7 @@ export interface BodyRepository {
 
 /** neues oder geändertes Lebensmittel bzw. Rezept; ohne `id` wird es angelegt */
 export type FoodInput = Pick<Food, "kind" | "source" | "name" | "base" | "per100"> &
-  Partial<Pick<Food, "id" | "piece" | "ingredients" | "portions">>;
+  Partial<Pick<Food, "id" | "piece" | "ingredients" | "portions" | "cookedWeight">>;
 
 export interface FoodRepository {
   /** eigene Liste: Lebensmittel, Rezepte und schon einmal Eingetragenes – zuletzt Benutztes zuerst */

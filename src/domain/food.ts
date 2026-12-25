@@ -1,25 +1,40 @@
-import { MEALS, type Food, type FoodEntry, type FoodGoal, type FoodPortion, type Macros, type Meal, type Nutrition } from "./types";
+import {
+  EXTRA_NUTRIENTS,
+  MEALS,
+  type ExtraNutrient,
+  type Food,
+  type FoodEntry,
+  type FoodGoal,
+  type FoodPortion,
+  type Macros,
+  type Meal,
+  type Nutrition,
+  type RecipeIngredient,
+} from "./types";
 
 /**
  * Rechenregeln für Essen – ohne Speicher und ohne Texte.
- * Energie je Gramm: Eiweiß und Kohlenhydrate 4 kcal, Fett 9 kcal (Lebensmittel-Informationsverordnung).
+ * Energie je Gramm: Eiweiß und Kohlenhydrate 4 kcal, Fett 9 kcal, Ballaststoffe 2 kcal (Lebensmittel-Informationsverordnung).
  */
-const KCAL_PER_G = { protein: 4, carbs: 4, fat: 9 } as const;
+const KCAL_PER_G = { protein: 4, carbs: 4, fat: 9, fiber: 2 } as const;
 
 export const EMPTY_NUTRITION: Nutrition = { kcal: 0, protein: 0, carbs: 0, fat: 0 };
 
 function scale(n: Nutrition, factor: number): Nutrition {
-  const scaled = { kcal: n.kcal * factor, protein: n.protein * factor, carbs: n.carbs * factor, fat: n.fat * factor };
-  return n.sugar === undefined ? scaled : { ...scaled, sugar: n.sugar * factor };
+  const scaled: Nutrition = { kcal: n.kcal * factor, protein: n.protein * factor, carbs: n.carbs * factor, fat: n.fat * factor };
+  for (const key of EXTRA_NUTRIENTS) {
+    const value = n[key];
+    if (value !== undefined) scaled[key] = value * factor;
+  }
+  return scaled;
 }
 
-/** Summe; Zucker nur, wenn er bei allen Teilen bekannt ist */
+/** Summe; Zucker, Ballaststoffe & Co. nur, wenn sie bei allen Teilen bekannt sind */
 export function sumNutrition(list: Nutrition[]): Nutrition {
-  const sum = list.reduce(
-    (acc, n) => ({ kcal: acc.kcal + n.kcal, protein: acc.protein + n.protein, carbs: acc.carbs + n.carbs, fat: acc.fat + n.fat }),
-    EMPTY_NUTRITION,
-  );
-  return list.some((n) => n.sugar === undefined) ? sum : { ...sum, sugar: list.reduce((acc, n) => acc + (n.sugar ?? 0), 0) };
+  const add = (key: keyof Nutrition) => list.reduce((sum, n) => sum + (n[key] ?? 0), 0);
+  const sum: Nutrition = { kcal: add("kcal"), protein: add("protein"), carbs: add("carbs"), fat: add("fat") };
+  for (const key of EXTRA_NUTRIENTS) if (list.every((n) => n[key] !== undefined)) sum[key] = add(key);
+  return sum;
 }
 
 /** Gewicht der Menge in g bzw. ml */
@@ -41,10 +56,17 @@ export function totalOf(portions: FoodPortion[]): Nutrition {
   );
 }
 
-/** Zucker eines Tages. `complete: false` = bei mindestens einem Eintrag unbekannt, `grams` ist dann das Minimum. */
-export function sugarOf(portions: FoodPortion[]): { grams: number; complete: boolean } {
-  const known = portions.map((p) => portionNutrition(p).sugar).filter((value) => value !== undefined);
-  return { grams: known.reduce((sum, value) => sum + value, 0), complete: known.length === portions.length };
+/** `complete: false` = bei mindestens einem Eintrag unbekannt, `grams` ist dann das Minimum. */
+export type DayExtras = Record<ExtraNutrient, { grams: number; complete: boolean }>;
+
+/** Zucker, gesättigte Fettsäuren, Ballaststoffe und Salz eines Tages */
+export function extrasOf(portions: FoodPortion[]): DayExtras {
+  const list = portions.map(portionNutrition);
+  const of = (key: ExtraNutrient) => {
+    const known = list.map((n) => n[key]).filter((value) => value !== undefined);
+    return { grams: known.reduce((sum, value) => sum + value, 0), complete: known.length === list.length };
+  };
+  return { sugar: of("sugar"), saturated: of("saturated"), fiber: of("fiber"), salt: of("salt") };
 }
 
 // ------------------------------------------------------------------ Mengen
@@ -68,16 +90,35 @@ export function amountStep(unit: FoodPortion["unit"], amount: number): number {
 
 // ------------------------------------------------------------------ Rezepte
 
-/** Aus den Zutaten berechnet: Werte je 100 g und Gewicht einer Portion. Nur mit mindestens einer Zutat aufrufen. */
-export function recipeValues(ingredients: FoodPortion[], portions: number): Pick<Food, "base" | "per100" | "piece" | "portions"> {
-  const weight = ingredients.reduce((sum, i) => sum + portionWeight(i), 0);
+/** Gewicht aller Zutaten zusammen in g (Flüssiges zählt 1 ml = 1 g) */
+export function rawWeight(ingredients: FoodPortion[]): number {
+  return ingredients.reduce((sum, i) => sum + portionWeight(i), 0);
+}
+
+/**
+ * Aus den Zutaten berechnet: Werte je 100 g und Gewicht einer Portion. Nur mit mindestens einer Zutat aufrufen.
+ * Beim Kochen geht Wasser verloren (Braten) oder kommt dazu (Nudeln), die Nährwerte bleiben: `cookedWeight` ändert
+ * deshalb nur, worauf sie sich verteilen. Eine Portion hat mit und ohne Angabe dieselben Kalorien.
+ */
+export function recipeValues(
+  ingredients: FoodPortion[],
+  portions: number,
+  cookedWeight?: number,
+): Pick<Food, "base" | "per100" | "piece" | "portions" | "cookedWeight"> {
+  const weight = cookedWeight ?? rawWeight(ingredients);
   const total = sumNutrition(ingredients.map(portionNutrition));
   return {
     base: "g",
     per100: weight > 0 ? scale(total, 100 / weight) : EMPTY_NUTRITION,
     piece: { kind: "portion", weight: weight / portions },
     portions,
+    cookedWeight,
   };
+}
+
+/** Rezept mit anderen Zutaten, die Werte neu berechnet */
+export function withIngredients(recipe: Food, ingredients: RecipeIngredient[]): Food {
+  return { ...recipe, ingredients, ...recipeValues(ingredients, recipe.portions ?? 1, recipe.cookedWeight) };
 }
 
 /** Gleiche Menge, aktuelle Werte des Lebensmittels. Gibt es kein Stückgewicht mehr, bleibt das Gewicht gleich. */
@@ -89,8 +130,10 @@ export function withFoodValues<T extends FoodPortion>(portion: T, food: Food): T
 /** Übernimmt geänderte Werte eines Lebensmittels in ein Rezept. `undefined` = Zutat kommt nicht vor. */
 export function updateIngredient(recipe: Food, food: Food): Food | undefined {
   if (!recipe.ingredients?.some((i) => i.foodId === food.id)) return undefined;
-  const ingredients = recipe.ingredients.map((i) => (i.foodId === food.id ? withFoodValues(i, food) : i));
-  return { ...recipe, ingredients, ...recipeValues(ingredients, recipe.portions ?? 1) };
+  return withIngredients(
+    recipe,
+    recipe.ingredients.map((i) => (i.foodId === food.id ? withFoodValues(i, food) : i)),
+  );
 }
 
 // ------------------------------------------------------------------ Ziel
@@ -162,23 +205,25 @@ export function tapGlass(ml: number, index: number, glassMl: number): number {
 
 // ------------------------------------------------------------------ Eingaben prüfen
 
-export type FoodValueProblem = "kcal_too_high" | "macros_too_high" | "sugar_too_high" | "kcal_mismatch";
+export type FoodValueProblem = "kcal_too_high" | "macros_too_high" | "sugar_too_high" | "saturated_too_high" | "over_100" | "kcal_mismatch";
 
 /**
- * Tippfehler bei selbst eingetragenen Werten erkennen. Die ersten drei sind unmöglich (reines Fett hat 900 kcal,
- * Zucker ist ein Teil der Kohlenhydrate), `kcal_mismatch` ist nur ein Hinweis: Alkohol und Ballaststoffe dürfen abweichen.
+ * Tippfehler bei selbst eingetragenen Werten erkennen. Unmögliches wird abgelehnt (reines Fett hat 900 kcal, Zucker ist
+ * ein Teil der Kohlenhydrate), `kcal_mismatch` ist nur ein Hinweis: Alkohol darf abweichen.
  */
 export function checkPer100(n: Nutrition): FoodValueProblem | undefined {
   if (n.kcal > 900) return "kcal_too_high";
   // etwas Luft: Angaben auf Packungen sind einzeln gerundet
   if (n.protein + n.carbs + n.fat > 101) return "macros_too_high";
   if (n.sugar !== undefined && n.sugar > n.carbs) return "sugar_too_high";
+  if (n.saturated !== undefined && n.saturated > n.fat) return "saturated_too_high";
+  if (Math.max(n.fiber ?? 0, n.salt ?? 0) > 100) return "over_100";
   const expected = kcalFromMacros(n);
   return Math.abs(n.kcal - expected) > Math.max(25, expected * 0.2) ? "kcal_mismatch" : undefined;
 }
 
-export function kcalFromMacros(n: Macros): number {
-  return Math.round(n.protein * KCAL_PER_G.protein + n.carbs * KCAL_PER_G.carbs + n.fat * KCAL_PER_G.fat);
+export function kcalFromMacros(n: Macros & Pick<Nutrition, "fiber">): number {
+  return Math.round(n.protein * KCAL_PER_G.protein + n.carbs * KCAL_PER_G.carbs + n.fat * KCAL_PER_G.fat + (n.fiber ?? 0) * KCAL_PER_G.fiber);
 }
 
 // ------------------------------------------------------------------ „Wie gestern“

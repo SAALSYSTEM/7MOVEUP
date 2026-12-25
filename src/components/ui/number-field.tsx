@@ -10,11 +10,13 @@ type NumberFieldProps = {
   max?: number;
   decimal?: boolean;
   placeholder?: string;
+  /** Beschriftung links, schmales Feld rechts – als Zeile neben einem Stepper */
+  inline?: boolean;
   className?: string;
 };
 
 /** Kompaktes Zahlenfeld für Formulare (Komma oder Punkt erlaubt). */
-export function NumberField({ label, value, onChange, min = 0, max = 99999, decimal, placeholder, className }: NumberFieldProps) {
+export function NumberField({ label, value, onChange, min = 0, max = 99999, decimal, placeholder, inline, className }: NumberFieldProps) {
   const id = useId();
   const formatted = value == null ? "" : String(value).replace(".", decimal ? "," : ".");
   const [draft, setDraft] = useState<string | null>(null);
@@ -30,8 +32,8 @@ export function NumberField({ label, value, onChange, min = 0, max = 99999, deci
   };
 
   return (
-    <div className={cn("min-w-0", className)}>
-      <label htmlFor={id} className="mb-1.5 block truncate text-[11px] font-semibold text-muted">
+    <div className={cn("min-w-0", inline && "flex items-center justify-between gap-3", className)}>
+      <label htmlFor={id} className={inline ? "text-[15px] font-bold text-balance" : "mb-1.5 block truncate text-[11px] font-semibold text-muted"}>
         {label}
       </label>
       <input
@@ -49,7 +51,10 @@ export function NumberField({ label, value, onChange, min = 0, max = 99999, deci
           setDraft(e.target.value);
           commit(e.target.value);
         }}
-        className="tabular h-11 w-full rounded-xl border border-line bg-elevated px-3 text-[16px] font-bold text-fg outline-none placeholder:text-subtle focus:border-accent/70"
+        className={cn(
+          "tabular h-11 rounded-xl border border-line bg-elevated px-3 text-[16px] font-bold text-fg outline-none placeholder:text-subtle focus:border-accent/70",
+          inline ? "w-[112px] shrink-0 text-center" : "w-full",
+        )}
       />
     </div>
   );

@@ -8,9 +8,10 @@ export const BACKUP_APP_ID = "7MOVEUP";
  * 2 = + Körperwerte (Messungen, Messwert-Auswahl, Messtage) und Einheiten-Einstellung.
  * 3 = + Essen (eigene Lebensmittel, Rezepte, Einträge, Ziel).
  * 4 = + Wasser und Zucker.
+ * 5 = + Ballaststoffe, gesättigte Fettsäuren, Salz und das Gewicht nach dem Kochen.
  * Ältere Dateien bleiben importierbar: die neuen Felder sind optional.
  */
-export const BACKUP_SCHEMA_VERSION = 4;
+export const BACKUP_SCHEMA_VERSION = 5;
 
 const isoDate = z.string().min(1);
 
@@ -174,7 +175,8 @@ const measurementSchema = z.object({
 });
 
 const amount = z.number().finite().nonnegative();
-export const nutritionSchema = z.object({ kcal: amount, protein: amount, carbs: amount, fat: amount, sugar: amount.optional() });
+const extra = amount.optional();
+export const nutritionSchema = z.object({ kcal: amount, protein: amount, carbs: amount, fat: amount, sugar: extra, saturated: extra, fiber: extra, salt: extra });
 export const pieceSchema = z.object({ kind: z.enum(PIECE_KINDS), weight: z.number().finite().positive() });
 
 const portionSchema = z.object({
@@ -198,6 +200,7 @@ const foodSchema = z.object({
   piece: pieceSchema.optional(),
   ingredients: z.array(portionSchema.extend({ id: z.string().min(1) })).optional(),
   portions: z.number().finite().positive().optional(),
+  cookedWeight: z.number().finite().positive().optional(),
   lastAmount: portionSchema.pick({ amount: true, unit: true }).optional(),
   lastUsedAt: isoDate.optional(),
   createdAt: isoDate,
@@ -278,7 +281,7 @@ export type BackupParseResult = { ok: true; backup: BackupFile } | { ok: false; 
 
 /**
  * Migrationen älterer Schema-Versionen landen hier.
- * 1 → 2 → 3 → 4: nichts umzubauen, Körperwerte, Essen bzw. Wasser fehlen einfach (Standardwerte greifen).
+ * 1 bis 5: nichts umzubauen, die jeweils neuen Bereiche und Felder fehlen einfach (Standardwerte greifen).
  * Neuere Dateien werden abgelehnt statt still Daten zu verlieren.
  */
 function migrate(raw: Record<string, unknown>): Record<string, unknown> {

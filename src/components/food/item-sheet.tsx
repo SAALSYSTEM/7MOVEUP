@@ -20,17 +20,23 @@ const KINDS: Record<FoodBase, PieceKind[]> = {
   g: ["piece", "slice", "tbsp", "tsp", "portion"],
   ml: ["glass", "cup", "tbsp", "portion"],
 };
+// zweispaltig: „davon …“ steht jeweils neben seinem Oberbegriff, sonst die Reihenfolge der Packung
 const FIELDS = [
   { key: "kcal", labelKey: "food.kcalField", required: true },
   { key: "protein", labelKey: "food.proteinField", required: true },
+  { key: "fat", labelKey: "food.fatField", required: true },
+  { key: "saturated", labelKey: "food.saturatedField", required: false },
   { key: "carbs", labelKey: "food.carbsField", required: true },
   { key: "sugar", labelKey: "food.sugarField", required: false },
-  { key: "fat", labelKey: "food.fatField", required: true },
+  { key: "fiber", labelKey: "food.fiberField", required: false },
+  { key: "salt", labelKey: "food.saltField", required: false },
 ] as const;
 const PROBLEM_TEXT = {
   kcal_too_high: "food.kcalTooHigh",
   macros_too_high: "food.macrosTooHigh",
   sugar_too_high: "food.sugarTooHigh",
+  saturated_too_high: "food.saturatedTooHigh",
+  over_100: "food.over100",
 } as const;
 
 type FormProps = {

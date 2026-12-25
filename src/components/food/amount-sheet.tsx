@@ -9,7 +9,7 @@ import { Sheet } from "@/components/ui/sheet";
 import { Stepper } from "@/components/ui/stepper";
 import { amountStep, portionNutrition, portionWeight } from "@/domain/food";
 import type { FoodPortion } from "@/domain/types";
-import { formatAmount, pieceLabel } from "@/lib/food-format";
+import { fiberSaltText, formatAmount, pieceLabel } from "@/lib/food-format";
 import { cn } from "@/lib/utils";
 
 import { MACROS } from "./macros";
@@ -54,6 +54,7 @@ function AmountForm({ portion, submitLabel, onSubmit, fixedPiece, onDelete, dele
   const weight = portionWeight(current);
   const label = piece ? pieceLabel(t, piece.kind, 1) : t("food.piece.piece.one");
   const number = (value: number, decimals = 0) => formatAmount(value, language, decimals);
+  const more = fiberSaltText(t, language, nutrition, 1);
 
   const switchUnit = (next: FoodPortion["unit"]) => {
     if (next === unit || !piece) return;
@@ -100,16 +101,20 @@ function AmountForm({ portion, submitLabel, onSubmit, fixedPiece, onDelete, dele
 
       <dl className="grid grid-cols-2 gap-2">
         <Tile label={t("food.kcal")} value={number(nutrition.kcal)} />
-        {MACROS.map((macro) => (
-          <Tile
-            key={macro.key}
-            label={t(macro.labelKey)}
-            value={`${number(nutrition[macro.key], 1)} g`}
-            color={macro.color}
-            detail={macro.key === "carbs" && nutrition.sugar !== undefined ? t("food.sugarOfCarbs", { value: number(nutrition.sugar, 1) }) : undefined}
-          />
-        ))}
+        {MACROS.map((macro) => {
+          const part = macro.part && nutrition[macro.part];
+          return (
+            <Tile
+              key={macro.key}
+              label={t(macro.labelKey)}
+              value={`${number(nutrition[macro.key], 1)} g`}
+              color={macro.color}
+              detail={macro.partKey && part !== undefined ? t(macro.partKey, { value: number(part, 1) }) : undefined}
+            />
+          );
+        })}
       </dl>
+      {more && <p className="tabular -mt-1 px-1 text-[13px] text-muted">{more}</p>}
 
       {!fixedPiece &&
         (editPiece ? (
@@ -157,7 +162,7 @@ function Tile({ label, value, color, detail }: { label: string; value: string; c
         {label}
       </dt>
       <dd className="tabular mt-0.5 text-xl font-black">{value}</dd>
-      {detail && <dd className="tabular mt-0.5 text-[13px] text-muted">{detail}</dd>}
+      {detail && <dd className="tabular mt-0.5 text-xs text-balance text-muted">{detail}</dd>}
     </div>
   );
 }

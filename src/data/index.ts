@@ -2,7 +2,7 @@
  * Einziger Einstiegspunkt der UI in die Datenschicht.
  * Für Supabase später hier eine andere Implementierung einsetzen.
  */
-import { addMissingSugar } from "./local/add-sugar";
+import { completeValues } from "./local/complete-values";
 import { db } from "./local/db";
 import { createLocalBackupService } from "./local/local-backup";
 import { createLocalRepositories } from "./local/local-repositories";
@@ -18,10 +18,10 @@ export const bodyRepository = local.body;
 export const foodRepository = local.food;
 export const backupService = createLocalBackupService(db, local);
 
-/** Einmalig nach dem Update auf 1.10 – scheitert es (z. B. offline ohne Datei), folgt der nächste Versuch beim nächsten Start. */
+/** Einmalig nach einem Update mit neuen Nährwerten – scheitert es (z. B. offline ohne Datei), folgt der nächste Versuch beim nächsten Start. */
 export async function completeFoodData() {
   try {
-    await addMissingSugar(db);
+    await completeValues(db);
   } catch (error) {
     console.warn(error);
   }

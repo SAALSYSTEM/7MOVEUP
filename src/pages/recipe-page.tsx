@@ -1,5 +1,5 @@
 import { Plus, Share2, Trash2 } from "lucide-react";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
 import { useApp } from "@/app/app-context";
@@ -12,14 +12,15 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ConfirmSheet } from "@/components/ui/confirm-sheet";
 import { Input } from "@/components/ui/input";
-import { FieldError, Label } from "@/components/ui/label";
+import { FieldError, FieldHint, Label } from "@/components/ui/label";
+import { NumberField } from "@/components/ui/number-field";
 import { Stepper } from "@/components/ui/stepper";
 import { useToast } from "@/components/ui/toast";
 import { foodRepository } from "@/data";
-import { portionNutrition, recipeValues, totalOf } from "@/domain/food";
+import { checkPer100, portionNutrition, rawWeight, recipeValues, totalOf } from "@/domain/food";
 import type { Food, RecipeIngredient } from "@/domain/types";
 import { useShareFood } from "@/hooks/use-share-food";
-import { amountText, formatAmount } from "@/lib/food-format";
+import { amountText, extraText, fiberSaltText, formatAmount } from "@/lib/food-format";
 import { createId } from "@/lib/id";
 import { cn } from "@/lib/utils";
 
@@ -34,6 +35,7 @@ export function RecipePage() {
   const toast = useToast();
   const share = useShareFood();
   const nameId = useId();
+  const cookedRef = useRef<HTMLDivElement>(null);
 
   /** gespeicherter Stand (zum Teilen); fehlt bei einem neuen Rezept */
   const [stored, setStored] = useState<Food>();
@@ -41,6 +43,7 @@ export function RecipePage() {
   const [name, setName] = useState("");
   const [ingredients, setIngredients] = useState<RecipeIngredient[]>([]);
   const [portions, setPortions] = useState(1);
+  const [cookedWeight, setCookedWeight] = useState<number>();
   const [submitted, setSubmitted] = useState(false);
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<{ ingredient: RecipeIngredient; open: boolean }>();
@@ -59,6 +62,7 @@ export function RecipePage() {
       setName(food.name);
       setIngredients(food.ingredients);
       setPortions(food.portions ?? 1);
+      setCookedWeight(food.cookedWeight);
       setReady(true);
     });
     return () => {
@@ -69,13 +73,20 @@ export function RecipePage() {
   if (!ready) return <Page withNav={false} />;
 
   const number = (value: number) => formatAmount(value, language);
-  const values = recipeValues(ingredients, portions);
+  const values = recipeValues(ingredients, portions, cookedWeight || undefined);
   const perPortion = totalOf([{ name, amount: 1, unit: "piece", ...values }]);
+  const more = fiberSaltText(t, language, perPortion);
+  // leichter als das, was an Nährstoffen drinsteckt, kann das fertige Essen nicht sein
+  const tooLight = Boolean(values.cookedWeight) && ["kcal_too_high", "macros_too_high"].includes(checkPer100(values.per100) ?? "");
 
   const save = async () => {
     setSubmitted(true);
     if (!name.trim() || ingredients.length === 0) {
       window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+    if (tooLight) {
+      cookedRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
       return;
     }
     await foodRepository.saveFood({ id: stored?.id, kind: "recipe", source: "own", name: name.trim(), ingredients, ...values });
@@ -108,20 +119,22 @@ export function RecipePage() {
           <p className="tabular text-[34px] font-black leading-none tracking-[-0.03em]">
             {number(perPortion.kcal)} <span className="text-[15px] font-semibold tracking-normal text-muted">{t("food.kcalPerPortion")}</span>
           </p>
-          <dl className="mt-3.5 flex flex-wrap justify-between gap-3">
-            {MACROS.map((macro) => (
-              <div key={macro.key} className="flex flex-col">
-                <dt className="order-2 flex items-center gap-1.5 text-[13px] text-muted">
-                  <span className={cn("h-2 w-2 rounded-[3px]", macro.color)} aria-hidden />
-                  {t(macro.labelKey)}
-                </dt>
-                <dd className="tabular order-1 text-lg font-black">{number(perPortion[macro.key])} g</dd>
-                {macro.key === "carbs" && perPortion.sugar !== undefined && (
-                  <dd className="tabular order-3 text-[13px] text-muted">{t("food.sugarOfCarbs", { value: number(perPortion.sugar) })}</dd>
-                )}
-              </div>
-            ))}
+          <dl className="mt-3.5 grid grid-cols-[minmax(0,1fr)_minmax(max-content,1fr)_minmax(0,1fr)] gap-3">
+            {MACROS.map((macro) => {
+              const part = macro.part && perPortion[macro.part];
+              return (
+                <div key={macro.key} className="flex flex-col">
+                  <dt className="order-2 flex items-center gap-1.5 text-[13px] text-muted">
+                    <span className={cn("h-2 w-2 rounded-[3px]", macro.color)} aria-hidden />
+                    {t(macro.labelKey)}
+                  </dt>
+                  <dd className="tabular order-1 text-lg font-black">{number(perPortion[macro.key])} g</dd>
+                  {macro.part && part !== undefined && <dd className="tabular order-3 text-xs text-muted">{extraText(t, language, macro.part, part)}</dd>}
+                </div>
+              );
+            })}
           </dl>
+          {more && <p className="tabular mt-3 border-t border-line pt-2.5 text-xs text-muted">{more}</p>}
         </section>
 
         <section>
@@ -164,6 +177,21 @@ export function RecipePage() {
           <p className="text-[15px] font-bold">{t(portions === 1 ? "food.yields.one" : "food.yields.other", { count: number(portions) })}</p>
           <Stepper className="w-[170px] shrink-0" label={t("food.portions")} value={portions} min={1} max={50} onChange={(value) => setPortions(value ?? 1)} />
         </div>
+
+        {ingredients.length > 0 && (
+          <div ref={cookedRef}>
+            <NumberField inline label={t("food.cookedWeight")} value={cookedWeight} placeholder={t("common.optional")} onChange={setCookedWeight} />
+            {tooLight && submitted ? (
+              <FieldError>{t("food.cookedWeightTooLow")}</FieldError>
+            ) : (
+              <FieldHint>
+                {values.cookedWeight && values.piece && !tooLight
+                  ? t("food.cookedWeightResult", { portion: number(values.piece.weight), kcal: number(values.per100.kcal) })
+                  : t("food.cookedWeightHint", { weight: number(rawWeight(ingredients)) })}
+              </FieldHint>
+            )}
+          </div>
+        )}
 
         {stored && (
           <Button variant="danger" className="w-full" onClick={() => setConfirmDelete(true)}>

@@ -3,10 +3,11 @@ import { describe, expect, it } from "vitest";
 import {
   checkPer100,
   dayBar,
+  extrasOf,
   goalMacros,
   portionNutrition,
+  rawWeight,
   recipeValues,
-  sugarOf,
   suggestMeal,
   tapGlass,
   toPortion,
@@ -84,7 +85,39 @@ describe("Rezepte", () => {
   });
 });
 
-describe("Zucker", () => {
+describe("Gewicht nach dem Kochen", () => {
+  /** 2,5 kg Fleisch, 500 g Gemüse, 1 l Brühe: 4 kg Zutaten mit zusammen 4.800 kcal, fertig gekocht 3,2 kg */
+  const roast = [
+    { id: "i1", name: "Rindfleisch", base: "g" as const, per100: { kcal: 180, protein: 22, carbs: 0, fat: 10 }, amount: 2500, unit: "base" as const },
+    { id: "i2", name: "Gemüse", base: "g" as const, per100: { kcal: 40, protein: 1, carbs: 8, fat: 0.2 }, amount: 500, unit: "base" as const },
+    { id: "i3", name: "Brühe", base: "ml" as const, per100: { kcal: 10, protein: 0.5, carbs: 0.5, fat: 0.6 }, amount: 1000, unit: "base" as const },
+  ];
+  const plate = (cookedWeight?: number) => food({ kind: "recipe", ingredients: roast, ...recipeValues(roast, 4, cookedWeight) });
+  const kcal = (recipe: Food, amount: number, unit: FoodPortion["unit"]) => portionNutrition({ ...recipe, amount, unit }).kcal;
+
+  it("verteilt dieselben Kalorien auf das fertige Gewicht", () => {
+    expect(rawWeight(roast)).toBe(4000);
+    expect(plate().per100.kcal).toBeCloseTo(120);
+    expect(plate(3200).per100.kcal).toBeCloseTo(150);
+    expect([kcal(plate(), 500, "base"), kcal(plate(3200), 500, "base")].map(Math.round)).toEqual([600, 750]);
+    // Nudeln und Reis werden schwerer
+    expect(plate(8000).per100.kcal).toBeCloseTo(60);
+  });
+
+  it("eine Portion hat mit und ohne Angabe gleich viel, nur ihr Gewicht ändert sich", () => {
+    expect([plate(), plate(3200)].map((recipe) => Math.round(kcal(recipe, 1, "piece")))).toEqual([1200, 1200]);
+    expect([plate(), plate(3200)].map((recipe) => recipe.piece?.weight)).toEqual([1000, 800]);
+  });
+
+  it("bleibt erhalten, wenn sich eine Zutat ändert", () => {
+    const recipe = food({ ...plate(3200), ingredients: roast.map((i) => ({ ...i, foodId: i.id })) });
+    const updated = updateIngredient(recipe, food({ id: "i2", per100: { kcal: 200, protein: 1, carbs: 8, fat: 0.2 } }));
+    expect(updated).toMatchObject({ cookedWeight: 3200, piece: { kind: "portion", weight: 800 } });
+    expect(updated?.per100.kcal).toBeCloseTo((4500 + 1000 + 100) / 32);
+  });
+});
+
+describe("Zucker, gesättigte Fettsäuren, Ballaststoffe, Salz", () => {
   const berries: FoodPortion = { name: "Heidelbeeren", base: "g", per100: { kcal: 61, protein: 0.7, carbs: 9.7, fat: 0.6, sugar: 9.7 }, amount: 200, unit: "base" };
   const own: FoodPortion = { name: "Ohne Angabe", base: "g", per100: { kcal: 100, protein: 5, carbs: 10, fat: 4 }, amount: 100, unit: "base" };
 
@@ -96,13 +129,25 @@ describe("Zucker", () => {
     expect(rest).toEqual({ kcal: 122, protein: 1.4, carbs: 19.4, fat: 1.2 });
   });
 
-  it("unbekannter Zucker wird nie als 0 ausgegeben", () => {
+  it("Unbekanntes wird nie als 0 ausgegeben", () => {
     const list = (portions: FoodPortion[]) => recipeValues(portions.map((p, i) => ({ ...p, id: `i${i}` })), 1).per100;
     expect(list([berries, own])).not.toHaveProperty("sugar");
     expect(list([berries, berries]).sugar).toBeCloseTo(9.7);
-    expect(sugarOf([berries, own])).toEqual({ grams: 19.4, complete: false });
-    expect(sugarOf([berries])).toEqual({ grams: 19.4, complete: true });
-    expect(sugarOf([])).toEqual({ grams: 0, complete: true });
+    expect(extrasOf([berries, own]).sugar).toEqual({ grams: 19.4, complete: false });
+    expect(extrasOf([berries]).sugar).toEqual({ grams: 19.4, complete: true });
+    expect(extrasOf([]).sugar).toEqual({ grams: 0, complete: true });
+  });
+
+  it("jede Angabe zählt für sich", () => {
+    const bread: FoodPortion = { name: "Vollkornbrot", base: "g", per100: { kcal: 210, protein: 7.2, carbs: 38, fat: 1, sugar: 0.8, saturated: 0.1, fiber: 10, salt: 1.2 }, amount: 50, unit: "base" };
+    expect(portionNutrition(bread)).toMatchObject({ saturated: 0.05, fiber: 5, salt: 0.6 });
+    const day = extrasOf([bread, berries]);
+    expect(day).toMatchObject({ fiber: { grams: 5, complete: false }, salt: { grams: 0.6, complete: false }, saturated: { grams: 0.05, complete: false } });
+    expect(day.sugar.complete).toBe(true);
+    expect(day.sugar.grams).toBeCloseTo(19.8);
+    const { per100 } = recipeValues([bread, berries], 1);
+    expect(per100.sugar).toBeCloseTo((0.4 + 19.4) / 2.5);
+    for (const key of ["saturated", "fiber", "salt"]) expect(per100).not.toHaveProperty(key);
   });
 });
 
@@ -193,6 +238,12 @@ describe("Eigene Werte prüfen", () => {
     expect(checkPer100({ kcal: 250, protein: 78, carbs: 6.5, fat: 6 })).toBe("kcal_mismatch");
     expect(checkPer100({ kcal: 392, protein: 78, carbs: 6.5, fat: 6, sugar: 6.5 })).toBeUndefined();
     expect(checkPer100({ kcal: 392, protein: 78, carbs: 6.5, fat: 6, sugar: 65 })).toBe("sugar_too_high");
+    expect(checkPer100({ kcal: 392, protein: 78, carbs: 6.5, fat: 6, saturated: 60 })).toBe("saturated_too_high");
+    expect(checkPer100({ kcal: 392, protein: 78, carbs: 6.5, fat: 6, saturated: 3.9, fiber: 1, salt: 0.5 })).toBeUndefined();
+    expect(checkPer100({ kcal: 392, protein: 78, carbs: 6.5, fat: 6, salt: 130 })).toBe("over_100");
+    // Flohsamenschalen: die Energie steckt in den Ballaststoffen
+    expect(checkPer100({ kcal: 200, protein: 2, carbs: 1, fat: 1 })).toBe("kcal_mismatch");
+    expect(checkPer100({ kcal: 200, protein: 2, carbs: 1, fat: 1, fiber: 84 })).toBeUndefined();
     // reines Öl und kalorienfreie Getränke sind in Ordnung
     expect(checkPer100({ kcal: 900, protein: 0, carbs: 0, fat: 100 })).toBeUndefined();
     expect(checkPer100({ kcal: 0, protein: 0, carbs: 0, fat: 0 })).toBeUndefined();

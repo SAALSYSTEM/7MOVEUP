@@ -46,6 +46,25 @@ describe("Teilen per Nachricht", () => {
     expect(readShared(message)?.per100).not.toHaveProperty("sugar");
   });
 
+  it("gesättigte Fettsäuren, Ballaststoffe, Salz und das Gewicht nach dem Kochen kommen mit", () => {
+    const full = portions.map((p, i) => ({ ...p, id: `i${i}`, per100: { ...p.per100, saturated: 0.5 + i, fiber: 0.2, ...(i === 0 ? { salt: 0.08 } : {}) } }));
+    const stew: Food = { ...recipe, ingredients: full, ...recipeValues(full, 2, 200) };
+    const shared = readShared(shareMessage(stew, t, "de"));
+    expect(shared).toMatchObject({ cookedWeight: 200, portions: 2, piece: { kind: "portion", weight: 100 } });
+    expect(shared?.ingredients?.map((i) => i.per100)).toEqual(full.map((i) => i.per100));
+    expect(shared?.per100.fiber).toBeCloseTo(stew.per100.fiber!);
+    expect(shared?.per100).not.toHaveProperty("salt"); // bei einer Zutat unbekannt
+    const bar = { ...whey, per100: { ...whey.per100, saturated: 3.9, fiber: 1.5, salt: 0.55 } };
+    expect(readShared(shareMessage(bar, t, "de"))?.per100).toEqual(bar.per100);
+  });
+
+  it("Nachrichten aus 1.10.0 (ohne diese Angaben) bleiben lesbar", () => {
+    const old = { i: ["Alt", "g", [120, 10, 12, 3, 5], ["portion", 250]], r: [1, [[["Skyr", "g", [64, 10.3, 3.2, 0.8, 3.1], null], 250, "b"]]] };
+    const shared = readShared(withCode(old));
+    expect(shared?.ingredients?.[0].per100).toEqual({ kcal: 64, protein: 10.3, carbs: 3.2, fat: 0.8, sugar: 3.1 });
+    expect(shared?.cookedWeight).toBeUndefined();
+  });
+
   it("verträgt umbrochene Nachrichten", () => {
     const broken = shareMessage(whey, t, "de").replace(/([A-Za-z0-9+/]{40})/g, "$1\n");
     expect(readShared(broken)?.name).toBe(whey.name);

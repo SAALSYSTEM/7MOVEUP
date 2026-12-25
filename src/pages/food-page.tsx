@@ -14,7 +14,7 @@ import { Page } from "@/components/layout/page";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { foodRepository } from "@/data";
-import { sugarOf, suggestMeal, totalOf, withFoodValues } from "@/domain/food";
+import { extrasOf, suggestMeal, totalOf, withFoodValues } from "@/domain/food";
 import { MEALS, type FoodEntry, type FoodPortion, type Meal } from "@/domain/types";
 import { useData } from "@/hooks/use-data";
 import { useToday } from "@/hooks/use-today";
@@ -106,7 +106,7 @@ export function FoodPage() {
 
       {data && (
         <div className="space-y-2.5">
-          <DaySummary total={totalOf(dayEntries)} sugar={sugarOf(dayEntries)} goal={data.goal} />
+          <DaySummary total={totalOf(dayEntries)} extras={extrasOf(dayEntries)} goal={data.goal} />
           {MEALS.map((meal) => (
             <MealCard
               // je Tag neu: aufgeklappt bleibt nichts vom vorigen Tag

@@ -14,7 +14,7 @@ import type {
   WorkoutSession,
 } from "@/domain/types";
 
-import { addMissingSugar, SUGAR_ADDED_KEY } from "./add-sugar";
+import { completeValues, VALUES_COMPLETED_KEY } from "./complete-values";
 import type { MoveUpDatabase } from "./db";
 import type { LocalRepositories } from "./local-repositories";
 
@@ -167,14 +167,14 @@ export function createLocalBackupService(db: MoveUpDatabase, repos: LocalReposit
             await db.foodGoals.delete(profileId);
           }
           await db.waterDays.bulkPut(backup.waterDays.map((w): WaterDay => ({ ...w, profileId })));
-          await db.meta.delete(SUGAR_ADDED_KEY);
+          await db.meta.delete(VALUES_COMPLETED_KEY);
 
           // Der Stand ist jetzt der von diesem Backup
           await db.meta.put({ key: LAST_BACKUP_KEY, value: backup.exportedAt });
         },
       );
       // gelingt es hier nicht, holt es der nächste App-Start nach – der Import selbst ist fertig
-      await addMissingSugar(db).catch(() => undefined);
+      await completeValues(db).catch(() => undefined);
       notifyDataChanged();
     },
 

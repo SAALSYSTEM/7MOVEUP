@@ -287,8 +287,14 @@ export type BodyMeasurement = {
 export const MEALS = ["breakfast", "lunch", "dinner", "snacks"] as const;
 export type Meal = (typeof MEALS)[number];
 
-/** kcal sowie Eiweiß, Kohlenhydrate und Fett in Gramm. Zucker ist ein Teil der Kohlenhydrate; fehlt = nicht bekannt. */
-export type Nutrition = { kcal: number; protein: number; carbs: number; fat: number; sugar?: number };
+/**
+ * Angaben, die fehlen dürfen (fehlt = nicht bekannt, nie 0), alle in Gramm: Zucker ist ein Teil der Kohlenhydrate,
+ * gesättigte Fettsäuren sind ein Teil des Fetts.
+ */
+export const EXTRA_NUTRIENTS = ["sugar", "saturated", "fiber", "salt"] as const;
+export type ExtraNutrient = (typeof EXTRA_NUTRIENTS)[number];
+/** kcal sowie Eiweiß, Kohlenhydrate und Fett in Gramm */
+export type Nutrition = { kcal: number; protein: number; carbs: number; fat: number } & Partial<Record<ExtraNutrient, number>>;
 export type Macros = Pick<Nutrition, "protein" | "carbs" | "fat">;
 
 /** Bezugsgröße der Nährwerte: je 100 g oder – bei Getränken – je 100 ml */
@@ -334,6 +340,8 @@ export type Food = {
   ingredients?: RecipeIngredient[];
   /** Rezept: ergibt so viele Portionen */
   portions?: number;
+  /** Rezept: Gewicht des fertigen Essens in g; fehlt = Summe der Zutaten */
+  cookedWeight?: number;
   /** zuletzt eingetragene Menge – Vorschlag für das nächste Mal */
   lastAmount?: Pick<FoodPortion, "amount" | "unit">;
   lastUsedAt?: string;

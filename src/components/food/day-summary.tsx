@@ -2,24 +2,25 @@ import { SlidersHorizontal } from "lucide-react";
 import { Link } from "react-router-dom";
 
 import { useApp } from "@/app/app-context";
-import { dayBar, goalMacros } from "@/domain/food";
-import type { FoodGoal, Nutrition } from "@/domain/types";
-import { formatAmount } from "@/lib/food-format";
+import { dayBar, goalMacros, type DayExtras } from "@/domain/food";
+import type { ExtraNutrient, FoodGoal, Nutrition } from "@/domain/types";
+import { extraText, formatAmount } from "@/lib/food-format";
 import { cn } from "@/lib/utils";
 
 import { MACROS } from "./macros";
 
 type DaySummaryProps = {
   total: Nutrition;
-  /** `complete: false` = bei einem Eintrag unbekannt, angezeigt wird dann „min.“ */
-  sugar: { grams: number; complete: boolean };
+  /** Zucker & Co.: bei einem Eintrag unbekannt → angezeigt wird „min.“ */
+  extras: DayExtras;
   goal?: FoodGoal;
 };
 
 /** Oben auf „Heute“: was noch übrig ist und wie die drei Bausteine stehen. Ohne Ziel nur, was gegessen wurde. */
-export function DaySummary({ total, sugar, goal }: DaySummaryProps) {
+export function DaySummary({ total, extras, goal }: DaySummaryProps) {
   const { t, language } = useApp();
   const number = (value: number) => formatAmount(value, language);
+  const extra = (key: ExtraNutrient) => extraText(t, language, key, extras[key].grams, { atLeast: !extras[key].complete });
   const rest = goal ? goal.kcal - total.kcal : 0;
   const target = goal && goalMacros(goal).grams;
   const bar = goal && dayBar(total, goal.kcal);
@@ -77,12 +78,13 @@ export function DaySummary({ total, sugar, goal }: DaySummaryProps) {
                 />
               </div>
             )}
-            {macro.key === "carbs" && (
-              <dd className="tabular mt-1.5 whitespace-nowrap text-xs text-muted">{t(sugar.complete ? "food.sugarDay" : "food.sugarDayMin", { value: number(sugar.grams) })}</dd>
-            )}
+            {macro.part && <dd className="tabular mt-1.5 text-xs text-muted">{extra(macro.part)}</dd>}
           </div>
         ))}
       </dl>
+      <p className="tabular mt-2.5 border-t border-line pt-2 text-xs text-muted">
+        {extra("fiber")} · {extra("salt")}
+      </p>
     </section>
   );
 }

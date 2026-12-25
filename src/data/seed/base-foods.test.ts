@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { searchFoods } from "@/domain/food-search";
+import { EXTRA_NUTRIENTS } from "@/domain/types";
 
 import { loadBaseFoods } from "./base-foods";
 import { EVERYDAY_FOODS } from "./everyday-foods";
@@ -26,12 +27,17 @@ describe("Grunddatenbank", () => {
     expect(de.filter((f) => f.piece && !(f.piece.weight > 0))).toEqual([]);
   });
 
-  it("Zucker ist ein Teil der Kohlenhydrate und bei allen Alltagslebensmitteln bekannt", () => {
-    expect(de.filter((f) => f.per100.sugar !== undefined && f.per100.sugar > f.per100.carbs)).toEqual([]);
+  it("Zucker, gesättigte Fettsäuren, Ballaststoffe und Salz: möglich und bei allen Alltagslebensmitteln bekannt", () => {
+    const more = (part: number | undefined, whole: number) => part !== undefined && part > whole;
+    expect(de.filter(({ per100: n }) => more(n.sugar, n.carbs) || more(n.saturated, n.fat) || more(n.fiber, 100) || more(n.salt, 100))).toEqual([]);
     const everyday = new Set(EVERYDAY_FOODS.map(([code]) => `bls-${code}`));
-    expect(de.filter((f) => everyday.has(f.id) && f.per100.sugar === undefined)).toEqual([]);
-    expect(de.filter((f) => f.per100.sugar === undefined)).toHaveLength(32);
-    expect(de.find((f) => f.name === "Zucker")?.per100).toMatchObject({ carbs: 100, sugar: 100 });
+    expect(de.filter((f) => everyday.has(f.id) && EXTRA_NUTRIENTS.some((key) => f.per100[key] === undefined))).toEqual([]);
+    expect(EXTRA_NUTRIENTS.map((key) => de.filter((f) => f.per100[key] === undefined).length)).toEqual([32, 55, 72, 69]);
+    const values = (name: string) => de.find((f) => f.name === name)?.per100;
+    expect(values("Zucker")).toMatchObject({ carbs: 100, sugar: 100 });
+    expect(values("Haferflocken")).toMatchObject({ saturated: 1.3, fiber: 11, salt: 0 });
+    expect(values("Skyr")).toMatchObject({ saturated: 0.5, fiber: 0.2, salt: 0.08 });
+    expect(values("Milch 1,5 %")).toMatchObject({ saturated: 1, fiber: 0 });
   });
 
   it("Getränke zählen in Millilitern, der Rest in Gramm", () => {

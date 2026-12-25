@@ -5,10 +5,10 @@ import { describe, expect, it } from "vitest";
 
 import { backupReminder } from "@/domain/backup-reminder";
 import { portionNutrition, recipeValues, toPortion, totalOf } from "@/domain/food";
-import type { FoodPortion } from "@/domain/types";
+import { EXTRA_NUTRIENTS, type FoodPortion, type Nutrition } from "@/domain/types";
 
 import { BACKUP_SCHEMA_VERSION, parseBackup } from "./backup";
-import { addMissingSugar } from "./local/add-sugar";
+import { completeValues } from "./local/complete-values";
 import { MoveUpDatabase } from "./local/db";
 import { createLocalBackupService } from "./local/local-backup";
 import { createLocalRepositories } from "./local/local-repositories";
@@ -121,65 +121,82 @@ describe("Wasser", () => {
   });
 });
 
-describe("Zucker nachtragen (Eingaben aus 1.9.0)", () => {
-  const without = <T extends FoodPortion>({ per100, ...rest }: T) => {
-    const { sugar: _sugar, ...values } = per100;
-    return { ...rest, per100: values };
-  };
-  /** Stand wie nach 1.9.0: alles ohne Zucker */
-  const filled = async (name: string) => {
+describe("Nährwerte nachtragen (Eingaben aus 1.9.0 und 1.10.0)", () => {
+  const SKYR = { saturated: 0.5, fiber: 0.2, salt: 0.08, sugar: 3.1 };
+  const only = <T extends FoodPortion>({ per100: { kcal, protein, carbs, fat, sugar }, ...rest }: T, withSugar: boolean) => ({
+    ...rest,
+    per100: { kcal, protein, carbs, fat, ...(withSugar ? { sugar } : {}) },
+  });
+  /** Stand wie nach 1.9.0 (nur kcal und Makros) bzw. 1.10.0 (dazu Zucker) */
+  const filled = async (name: string, withSugar: boolean) => {
     const target = freshDb(name);
-    const { food } = target;
+    const { food, db } = target;
     const own = await food.saveFood(whey);
-    const breakfast = await food.saveFood(recipe([without(skyr), without(nut)]));
-    const mixed = await food.saveFood({ ...recipe([without(skyr), toPortion(own)]), name: "Mit Whey" });
-    await food.addEntries("2026-12-25", "breakfast", [toPortion(breakfast), without(skyr), toPortion(own)]);
+    const breakfast = await food.saveFood(recipe([only(skyr, withSugar), only(nut, withSugar)]));
+    const mixed = await food.saveFood({ ...recipe([only(skyr, withSugar), toPortion(own)]), name: "Mit Whey" });
+    await food.addEntries("2026-12-25", "breakfast", [toPortion(breakfast), only(skyr, withSugar), toPortion(own)]);
     await pause();
     // selbst korrigiert: weicht von der Grunddatenbank ab
-    await food.addEntries("2026-12-25", "lunch", [{ ...without(nut), per100: { kcal: 650, protein: 17, carbs: 2.8, fat: 68.1 } }]);
+    await food.addEntries("2026-12-25", "lunch", [{ ...only(nut, withSugar), per100: { kcal: 650, protein: 17, carbs: 2.8, fat: 68.1 } }]);
+    if (withSugar) await db.meta.put({ key: "sugarAdded", value: "1" }); // Merker aus 1.10.0
     return { ...target, own, breakfast, mixed };
   };
-  const sugar = (item: { per100: { sugar?: number } } | undefined) => item?.per100.sugar;
+  const extras = (item: { per100: Nutrition } | undefined) => Object.fromEntries(EXTRA_NUTRIENTS.flatMap((key) => (item?.per100[key] === undefined ? [] : [[key, item.per100[key]]])));
+  const main = ({ kcal, protein, carbs, fat }: Nutrition) => ({ kcal, protein, carbs, fat });
 
-  it("ergänzt Liste, Rezepte und Tage – nur bei unveränderten Werten", async () => {
-    const { db, food, own, breakfast, mixed } = await filled("sugar-fill");
+  it.each([
+    ["1.9.0", false],
+    ["1.10.0", true],
+  ])("Stand aus %s: ergänzt Liste, Rezepte und Tage – nur bei unveränderten Werten", async (version, withSugar) => {
+    const { db, food, own, breakfast, mixed } = await filled(`values-fill-${version}`, withSugar);
     const before = await food.getEntries("2026-12-25", "2026-12-25");
-    await addMissingSugar(db);
+    await completeValues(db);
 
-    expect(sugar(await food.getFood("bls-M710100"))).toBe(3.1);
-    const updated = await food.getFood(breakfast.id);
-    expect(updated?.ingredients?.map(sugar)).toEqual([3.1, 2.4]);
-    expect(portionNutrition(toPortion(updated!)).sugar).toBeCloseTo(250 * 0.031 + 5 * 0.024);
+    expect(extras(await food.getFood("bls-M710100"))).toEqual(SKYR);
+    const updated = (await food.getFood(breakfast.id))!;
+    expect(updated.ingredients?.map(extras)).toEqual([SKYR, { sugar: 2.4, saturated: 16.7, fiber: 5.8, salt: 0.06 }]);
+    const portion = portionNutrition(toPortion(updated));
+    expect(portion.sugar).toBeCloseTo(250 * 0.031 + 5 * 0.024);
+    expect(portion.fiber).toBeCloseTo(250 * 0.002 + 5 * 0.058);
+    expect(portion.salt).toBeCloseTo(250 * 0.0008 + 5 * 0.0006);
     // eigene Lebensmittel und selbst korrigierte Werte bleiben unbekannt, damit auch das Rezept
-    expect([sugar(await food.getFood(own.id)), sugar(await food.getFood("bls-H180100")), sugar(await food.getFood(mixed.id))]).toEqual([undefined, undefined, undefined]);
+    for (const id of [own.id, "bls-H180100"]) expect(extras(await food.getFood(id)), id).toEqual({});
+    expect(extras(await food.getFood(mixed.id))).toEqual({});
 
     const entries = await food.getEntries("2026-12-25", "2026-12-25");
-    expect(entries.map((e) => [e.name, sugar(e) !== undefined])).toEqual([["Mein Frühstück", true], ["Skyr", true], ["Whey", false], ["Paranuss", false]]);
+    expect(entries.map((e) => [e.name, Object.keys(extras(e)).length])).toEqual([["Mein Frühstück", 4], ["Skyr", 4], ["Whey", 0], ["Paranuss", 0]]);
     // sonst ist nichts anders
-    expect(entries.map((e) => ({ ...e, per100: { ...e.per100, sugar: undefined } }))).toEqual(before.map((e) => ({ ...e, per100: { ...e.per100, sugar: undefined } })));
-    expect(updated).toMatchObject({ updatedAt: breakfast.updatedAt, piece: breakfast.piece, per100: breakfast.per100 });
+    expect(entries.map((e) => ({ ...e, per100: main(e.per100) }))).toEqual(before.map((e) => ({ ...e, per100: main(e.per100) })));
+    expect(updated).toMatchObject({ updatedAt: breakfast.updatedAt, piece: breakfast.piece, per100: main(breakfast.per100) });
   });
 
-  it("läuft nur einmal, nach dem Import einer Datei aus 1.9.0 aber wieder", async () => {
-    const { db, food, backup } = await filled("sugar-once");
+  it("läuft nur einmal, nach dem Import einer älteren Datei aber wieder", async () => {
+    const { db, food, backup } = await filled("values-once", false);
     const file = { ...JSON.parse(JSON.stringify(await backup.exportCurrentProfile())), schemaVersion: 3 };
     delete file.waterDays;
-    await addMissingSugar(db);
+    await completeValues(db);
     const skyrFood = (await food.getFood("bls-M710100"))!;
-    await db.foods.put({ ...skyrFood, per100: without({ ...skyr }).per100 });
-    await addMissingSugar(db);
-    expect(sugar(await food.getFood("bls-M710100"))).toBeUndefined();
+    await db.foods.put({ ...skyrFood, per100: main(skyrFood.per100) });
+    await completeValues(db);
+    expect(extras(await food.getFood("bls-M710100"))).toEqual({});
 
     const parsed = parseBackup(JSON.stringify(file));
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
     await backup.importReplacingCurrentProfile(parsed.backup);
-    expect(sugar(await food.getFood("bls-M710100"))).toBe(3.1);
+    expect(extras(await food.getFood("bls-M710100"))).toEqual(SKYR);
+  });
+
+  it("lässt einen selbst geänderten Zuckerwert und alles daneben, wie es ist", async () => {
+    const { db, food } = freshDb("values-own-sugar");
+    await food.addEntries("2026-12-25", "snacks", [{ ...skyr, per100: { ...skyr.per100, sugar: 2 } }]);
+    await completeValues(db);
+    expect(extras((await food.getEntries("2026-12-25", "2026-12-25"))[0])).toEqual({ sugar: 2 });
   });
 
   it("macht bei leerer Liste nichts", async () => {
-    const { db, food } = freshDb("sugar-empty");
-    await addMissingSugar(db);
+    const { db, food } = freshDb("values-empty");
+    await completeValues(db);
     expect(await food.getFoods()).toEqual([]);
   });
 });
@@ -239,13 +256,16 @@ describe("Datenbank: Update und Rückweg", () => {
 describe("Backup mit Essen", () => {
   it("Round-Trip: Lebensmittel, Rezept, Einträge, Ziel und Wasser kommen vollständig an", async () => {
     const source = freshDb("food-backup-source");
-    const own = await source.food.saveFood(whey);
+    const own = await source.food.saveFood({ ...whey, per100: { ...whey.per100, saturated: 3.9, fiber: 1.5, salt: 0.55 } });
     const breakfast = await source.food.saveFood(recipe([skyr, toPortion(own)]));
+    const stew = recipe([skyr, nut]);
+    await source.food.saveFood({ ...stew, name: "Eintopf", ...recipeValues(stew.ingredients, 2, 200) });
     await source.food.addEntries("2026-12-24", "breakfast", [toPortion(breakfast)]);
     await source.food.addEntries("2026-12-25", "snacks", [nut, skyr]);
     await source.food.saveGoal({ kcal: 1800, proteinG: 150, fatPercent: 30, waterMl: 2500, glassMl: 200 });
     await source.food.setWater("2026-12-24", 1800);
     await source.food.setWater("2026-12-25", 400);
+    await completeValues(source.db); // wie beim Start der App
     await source.db.foods.put({ ...own, id: "fremd", profileId: "jemand-anders" });
 
     const exported = await source.backup.exportCurrentProfile();
@@ -259,7 +279,9 @@ describe("Backup mit Essen", () => {
 
     const again = await target.backup.exportCurrentProfile();
     expect(exported.foods.map((f) => f.id)).not.toContain("fremd");
-    expect(exported.foods).toHaveLength(4);
+    expect(exported.foods).toHaveLength(5);
+    expect(again.foods.find((f) => f.name === "Eintopf")).toMatchObject({ cookedWeight: 200, portions: 2, piece: { kind: "portion", weight: 100 } });
+    expect(again.foods.find((f) => f.name === "Whey")?.per100).toMatchObject({ saturated: 3.9, fiber: 1.5, salt: 0.55 });
     /** wie in der Datei, ohne die Profil-Kennung des jeweiligen Geräts */
     const plain = (rows: { id: string }[]) =>
       JSON.parse(JSON.stringify(rows.map((row) => ({ ...row, profileId: "" })).sort((a, b) => a.id.localeCompare(b.id)))) as unknown;
@@ -294,6 +316,7 @@ describe("Backup mit Essen", () => {
     await food.addEntries("2026-12-25", "lunch", [nut, skyr]);
     await food.saveGoal({ kcal: 1800, proteinG: 150, fatPercent: 30, waterMl: 2500, glassMl: 200 });
     await food.setWater("2026-12-25", 600);
+    await completeValues(target.db); // wie beim Start der App
     const before = await state(target);
     expect(before.foods).toHaveLength(3);
 

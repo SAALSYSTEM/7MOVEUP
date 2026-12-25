@@ -25,12 +25,20 @@ const compactItem = z.tuple([
   // Zähleinheit und Gewicht
   z.tuple([z.enum(PIECE_KINDS), z.number()]).nullable(),
 ]);
+/** gesättigte Fettsäuren, Ballaststoffe, Salz je 100 g/ml; null = nicht bekannt */
+const compactExtras = z.tuple([z.number().nullable(), z.number().nullable(), z.number().nullable()]);
 const compactFood = z.object({
   i: compactItem,
   /** Rezept: Portionen und Zutaten mit Menge (Einheit p = Stück, b = g/ml) */
   r: z.tuple([z.number().positive(), z.array(z.tuple([compactItem, z.number().nonnegative(), z.enum(["p", "b"])])).min(1)]).optional(),
+  // eigene Schlüssel statt weiterer Stellen oben: 1.10.0 überliest sie und kann die Nachricht trotzdem übernehmen
+  /** erst das Lebensmittel bzw. Rezept selbst, dann die Zutaten der Reihe nach */
+  x: z.array(compactExtras).optional(),
+  /** Rezept: Gewicht nach dem Kochen in g */
+  w: z.number().positive().optional(),
 });
 type CompactItem = z.infer<typeof compactItem>;
+type CompactExtras = z.infer<typeof compactExtras>;
 
 const round = (n: number, decimals = 1) => Math.round(n * 10 ** decimals) / 10 ** decimals;
 
@@ -41,19 +49,27 @@ function pack(f: Pick<FoodPortion, "name" | "base" | "per100" | "piece">): Compa
   return [f.name, f.base, values, f.piece ? [f.piece.kind, round(f.piece.weight)] : null];
 }
 
-function unpack([name, base, [kcal, protein, carbs, fat, sugar], piece]: CompactItem) {
+function packExtras({ per100: { saturated, fiber, salt } }: Pick<FoodPortion, "per100">): CompactExtras {
+  const value = (n: number | undefined, decimals: number) => (n === undefined ? null : round(n, decimals));
+  return [value(saturated, 1), value(fiber, 1), value(salt, 2)];
+}
+
+function unpack([name, base, [kcal, protein, carbs, fat, sugar], piece]: CompactItem, [saturated, fiber, salt]: CompactExtras = [null, null, null]) {
+  const extras = Object.entries({ sugar, saturated, fiber, salt }).filter(([, value]) => typeof value === "number");
   return {
     name,
     base,
-    per100: nutritionSchema.parse({ kcal, protein, carbs, fat, ...(sugar === undefined ? {} : { sugar }) }),
+    per100: nutritionSchema.parse({ kcal, protein, carbs, fat, ...Object.fromEntries(extras) }),
     piece: piece ? (pieceSchema.parse({ kind: piece[0], weight: piece[1] }) as Piece) : undefined,
   };
 }
 
 function encode(food: Food): string {
-  const data: z.infer<typeof compactFood> = { i: pack(food) };
+  const data: z.infer<typeof compactFood> = { i: pack(food), x: [packExtras(food)] };
   if (food.kind === "recipe" && food.ingredients) {
     data.r = [food.portions ?? 1, food.ingredients.map((i) => [pack(i), i.amount, i.unit === "piece" ? "p" : "b"])];
+    data.x = [packExtras(food), ...food.ingredients.map(packExtras)];
+    data.w = food.cookedWeight;
   }
   const bytes = new TextEncoder().encode(JSON.stringify(data));
   return `[7MU1:${btoa(String.fromCharCode(...bytes))}]`;
@@ -66,14 +82,14 @@ export function readShared(text: string): FoodInput | undefined {
   try {
     const bytes = Uint8Array.from(atob(code), (c) => c.charCodeAt(0));
     const data = compactFood.parse(JSON.parse(new TextDecoder().decode(bytes)));
-    const item = unpack(data.i);
+    const item = unpack(data.i, data.x?.[0]);
     if (!data.r) return { ...item, kind: "food", source: "own" };
     const [portions, list] = data.r;
-    const ingredients = list.map(([i, amount, unit]) => {
-      const values = unpack(i);
+    const ingredients = list.map(([i, amount, unit], index) => {
+      const values = unpack(i, data.x?.[index + 1]);
       return { ...values, id: createId(), amount, unit: unit === "p" && values.piece ? ("piece" as const) : ("base" as const) };
     });
-    return { kind: "recipe", source: "own", name: item.name, ingredients, ...recipeValues(ingredients, portions) };
+    return { kind: "recipe", source: "own", name: item.name, ingredients, ...recipeValues(ingredients, portions, data.w) };
   } catch {
     return undefined;
   }
