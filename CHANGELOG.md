@@ -2,7 +2,7 @@
 
 Alle nennenswerten Änderungen an 7MOVEUP. Neueste oben.
 
-## Unveröffentlicht
+## 1.10.1 – 2026-12-25
 
 - **Backup schützt das Essen:** Ein Import ersetzt nur noch, was das Backup überhaupt kennen kann. Stammt die Datei aus der Zeit vor Essen, Wasser oder Körperwerten, bleiben diese Bereiche auf dem Gerät stehen (vorher wurden sie geleert).
 - **Vor dem Import** steht da, was neuer ist als das Backup und danach weg wäre (zum Beispiel „Essenseinträge: 24“), mit einem Knopf, um den aktuellen Stand erst zu sichern. „Heute“ empfiehlt sofort ein Backup, wenn Essen eingetragen, aber noch in keinem Backup ist. Der Text unter „Daten sichern“ nennt jetzt auch Essen und Wasser.
