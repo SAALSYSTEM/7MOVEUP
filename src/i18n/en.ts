@@ -303,7 +303,7 @@ export const en: Record<TranslationKey, string> = {
   "food.fat": "Fat",
   "food.cookedWeight": "Weight after cooking (g)",
   "food.cookedWeightHint": "Only needed if you weigh the finished meal. The ingredients weigh {weight} g together.",
-  "food.cookedWeightResult": "One portion weighs {portion} g, 100 g have {kcal} kcal.",
+  "food.cookedWeightResult": "One serving weighs {portion} g, 100 g have {kcal} kcal.",
   "food.cookedWeightTooLow": "The finished meal cannot be that light. Please check the weight.",
   "food.sugarOfCarbs": "of which sugar {value} g",
   "food.saturatedOfFat": "of which saturated {value} g",

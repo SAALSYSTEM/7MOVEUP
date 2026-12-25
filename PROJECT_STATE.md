@@ -6,7 +6,7 @@ Stand: Version 1.10.0 (`main`, Cloudflare-Produktion), freigegeben am 2026-12-25
 
 - **Local-first:** alle Daten in IndexedDB auf dem Gerät. Kein Account, kein Supabase, keine Server-Datenbank, kein Cloud-Sync.
 - **Datensicherung = Backup-Datei** (Mehr → Daten sichern / importieren). Gerätewechsel und Preview-Tests laufen über Export → Import.
-- **Bestehende Daten gehen nie verloren:** Schema-Änderungen nur additiv (neue Tabellen, optionale Felder). Alte Backups bleiben importierbar.
+- **Bestehende Daten gehen nie verloren:** Schema-Änderungen nur additiv (neue Tabellen, optionale Felder). Alte Backups bleiben importierbar und löschen nichts, was sie noch nicht kennen.
 - **Kein Overengineering:** eine Lösung pro Aufgabe, keine Archive, keine Statusmodelle, keine großen Bibliotheken.
 - Freigabe für `main`, Produktion und Versionsnummer erfolgt erst nach dem Test auf dem Handy.
 
@@ -71,11 +71,11 @@ Der Kalender hat keinen eigenen Navigationspunkt; er öffnet sich über „Kalen
 
 - **Reihenfolge beim Eintragen:** eigene Liste (`foods`, zuletzt benutzt zuerst) → Grunddatenbank (liegt der App bei, offline) → selbst anlegen. Nichts wird online abgefragt. Wer etwas aus der Grunddatenbank einträgt, hat es danach in der eigenen Liste (`id` = `bls-<Code>`), samt letzter Menge und Stückgewicht.
 - **Einträge und Zutaten speichern ihre Werte selbst** (`FoodPortion`: Name, Werte je 100 g/ml, Stückgewicht, Menge). Deshalb bleiben alte Tage richtig, wenn ein Lebensmittel geändert oder gelöscht wird. Rezepte übernehmen geänderte Werte ihrer Zutaten (`updateIngredient`), Tage nie.
-- **Rezept = Lebensmittel mit Zutaten:** `per100` und `piece` (eine Portion) werden beim Speichern berechnet, dadurch gibt es nur eine Mengenlogik. Rezepte in Rezepten gibt es nicht.
+- **Rezept = Lebensmittel mit Zutaten:** `per100` und `piece` (eine Portion) werden beim Speichern berechnet, dadurch gibt es nur eine Mengenlogik. Rezepte in Rezepten gibt es nicht. `cookedWeight?` (Gewicht nach dem Kochen) ersetzt beim Verteilen die Summe der Zutaten: Es ändert die Werte je 100 g und das Gewicht einer Portion, nie die Kalorien einer Portion.
 - **„Wie gestern“** gibt es höchstens einmal: für die nächste offene Hauptmahlzeit nach der letzten eingetragenen (`suggestMeal`, schaut 14 Tage zurück). Menge von damals, Werte von heute.
 - **Ziel:** kcal (mindestens 1.200) und Eiweiß in Gramm, Fett als Anteil; Kohlenhydrate sind der Rest (`goalMacros`). Es gilt für alle Tage, auch rückwirkend.
 - **Wasser** (`WaterCard`, `waterGlasses`, `tapGlass`): eine Menge in ml je Tag, angezeigt als Gläser in der Größe aus dem Ziel. Zählt nicht in Kalorien und Makros; Getränke mit Kalorien werden als Lebensmittel eingetragen.
-- **Zucker** (`Nutrition.sugar`) ist freiwillig: fehlt = nicht bekannt, nie 0. Summen und Rezepte haben nur dann einen Wert, wenn alle Teile einen haben (`sumNutrition`); der Tag zeigt sonst das Minimum (`sugarOf`). Bewusst ohne Zielwert: Die Datenbank kennt nur den gesamten Zucker, auch den aus Obst und Milch. `add-sugar.ts` trägt ihn bei Eingaben aus 1.9.0 einmalig nach.
+- **Zucker, gesättigte Fettsäuren, Ballaststoffe, Salz** (`EXTRA_NUTRIENTS`) sind freiwillig: fehlt = nicht bekannt, nie 0. Summen und Rezepte haben nur dann einen Wert, wenn alle Teile einen haben (`sumNutrition`); der Tag zeigt sonst das Minimum (`extrasOf`, „min.“). Bewusst ohne Zielwert; beim Zucker kennt die Datenbank nur den gesamten, auch den aus Obst und Milch. `complete-values.ts` trägt fehlende Angaben bei Eingaben aus 1.9.0 und 1.10.0 einmalig nach. Kommt eine weitere dazu: `EXTRA_NUTRIENTS`, Spalte in `base-foods.tsv`, `nutritionSchema`, Merker hochzählen.
 - **Grunddatenbank** (`src/data/seed/base-foods.tsv`): Auszug aus dem BLS 4.0, Quelle und Änderungen stehen in `base-foods.ts` und in der App unter Lebensmittel (Pflicht nach CC BY 4.0). Alltagsnamen, Zähleinheiten und Suchwörter: `everyday-foods.ts`. Wird erst beim ersten Suchen geladen.
 - **Teilen** (`src/lib/food-share.ts`): lesbare Nachricht mit kurzem Code am Ende. Bewusst kein Link: Auf dem iPhone würde er Safari öffnen, dessen Speicher von der App auf dem Home-Bildschirm getrennt ist.
 - Jedes Handy hat seine eigene Liste. Eine gemeinsame Liste bräuchte einen Server.
@@ -101,9 +101,10 @@ Der Kalender hat keinen eigenen Navigationspunkt; er öffnet sich über „Kalen
 ### Backup-Hinweis
 
 - Mehr → Daten zeigt immer „Letztes Backup: vor X Tagen“ bzw. „Noch kein Backup erstellt“.
-- Heute zeigt unten eine kleine Zeile; hervorgehoben („Backup empfohlen · …“ + „Backup erstellen“), wenn seit dem letzten Backup ≥ 7 Tage vergangen sind **und** seitdem neue Daten entstanden sind (ohne Backup: erste Daten ≥ 7 Tage alt).
+- Heute zeigt unten eine kleine Zeile; hervorgehoben („Backup empfohlen · …“ + „Backup erstellen“), wenn seit dem letzten Backup ≥ 7 Tage vergangen sind **und** seitdem neue Daten entstanden sind (ohne Backup: erste Daten ≥ 7 Tage alt). Sofort hervorgehoben, wenn Essen eingetragen ist, das letzte Backup aber älter ist als der erste Eintrag („Dein Essen ist noch nicht gesichert“).
 - Kein Popup, kein Modal, keine tägliche Erinnerung. Neues Gerät ohne Daten: kein Hinweis.
 - Das Backup-Datum wird nach erfolgreichem Export gespeichert (nicht bei Abbruch des Teilen-Dialogs). Nach einem Import gilt der Exportzeitpunkt der Datei als letztes Backup.
+- **Import:** `importImpact` vergleicht vorher den Stand auf dem Gerät mit der Datei. Die Rückfrage nennt, was neuer ist und danach weg wäre (mit „Erst aktuellen Stand sichern“), und was stehen bleibt. Was eine Datei nach ihrer Version noch nicht kennen kann (`backupScope`: Körperwerte ab 2, Essen ab 3, Wasser ab 4), rührt der Import nicht an.
 
 ## Datenmodell
 
@@ -119,7 +120,7 @@ Typen: `src/domain/types.ts`. Jede Zeile gehört zu genau einem Profil (`profile
 | `WorkoutSession` | ein Training mit Sätzen/Zeiten (bei „Je Seite“ Zeilenpaare mit `side`); offenes Training inkl. laufender Timer |
 | `BodySettings` | Reihenfolge + aktiv je Messwert (`metrics`), eigene Messwerte (`custom`), `measureWeekdays` |
 | `BodyMeasurement` | `date` (lokal), `time?`, `values: { [messwertSchlüssel]: Zahl in Basiseinheit }` |
-| `Food` | eigenes oder gemerktes Lebensmittel bzw. Rezept (`kind`, `source`, `per100`, `piece?`, `ingredients?`, `portions?`, `lastAmount?`) |
+| `Food` | eigenes oder gemerktes Lebensmittel bzw. Rezept (`kind`, `source`, `per100`, `piece?`, `ingredients?`, `portions?`, `cookedWeight?`, `lastAmount?`) |
 | `FoodEntry` | ein Eintrag: `date` (lokal), `meal`, Menge und eigene Kopie der Nährwerte |
 | `FoodGoal` | `kcal`, `proteinG`, `fatPercent`, `waterMl?`, `glassMl?` |
 | `WaterDay` | `date` (lokal), `ml` |
@@ -137,13 +138,13 @@ IndexedDB-Datenbank `7moveup` über Dexie (`src/data/local/db.ts`):
 | 3 | + `foods`, `foodEntries`, `foodGoals` (rein additiv; ältere App-Versionen öffnen die Datenbank weiterhin) |
 | 4 | + `waterDays` (rein additiv) |
 
-`meta` enthält das aktuelle Profil, `lastBackupAt` und `sugarAdded` (Zucker nachgetragen).
+`meta` enthält das aktuelle Profil, `lastBackupAt` und `sugarAdded` (Stand der nachgetragenen Nährwerte: 1 = Zucker, 2 = alle vier Angaben).
 
-**Backup-Datei** (`src/data/backup.ts`, zod): `schemaVersion: 4` mit `waterDays`; seit Version 3 `foods`, `foodEntries` und `foodGoal?`; seit Version 2 zusätzlich `bodySettings?`, `measurements`, `settings.unitSystem?` und `settings.customEquipment?` (Geräte-Schlüssel an Übungen: Standard oder `equip-…`). Dateien mit `schemaVersion: 1` bis `3` werden weiterhin importiert (fehlende Felder = leer). Import ersetzt alle Daten des Profils – auch Körperwerte und Essen. Version 1.2.0 lehnt Dateien mit Version 2 ab („neuere Version“), statt Daten still zu verlieren. „Je Seite“ ergänzt nur optionale Felder (`perSide`, `switchSec` am Plan und Ziel, `side` am Satz) – keine neue Schemaversion, alte Dateien bleiben gültig.
+**Backup-Datei** (`src/data/backup.ts`, zod): `schemaVersion: 5` (Ballaststoffe, gesättigte Fettsäuren, Salz und `cookedWeight` als freiwillige Felder); seit Version 4 `waterDays`; seit Version 3 `foods`, `foodEntries` und `foodGoal?`; seit Version 2 zusätzlich `bodySettings?`, `measurements`, `settings.unitSystem?` und `settings.customEquipment?` (Geräte-Schlüssel an Übungen: Standard oder `equip-…`). Dateien mit `schemaVersion: 1` bis `4` werden weiterhin importiert. Import ersetzt die Daten des Profils, soweit die Version der Datei sie kennt; der Rest bleibt stehen. Version 1.2.0 lehnt Dateien mit Version 2 ab („neuere Version“), statt Daten still zu verlieren. „Je Seite“ ergänzt nur optionale Felder (`perSide`, `switchSec` am Plan und Ziel, `side` am Satz) – keine neue Schemaversion, alte Dateien bleiben gültig.
 
 ## Tests
 
-- `npm test` – Vitest: Domänenlogik (Kalender, Progression, Körperwerte, Zeiträume, Statistik, Backup-Hinweis), Essen (Rechnen, Zucker, Wasser, Suche, Teilen), Backup-Round-Trip v1 bis v4, Dexie-Upgrade und Rückweg (fake-indexeddb).
+- `npm test` – Vitest: Domänenlogik (Kalender, Progression, Körperwerte, Zeiträume, Statistik, Backup-Hinweis), Essen (Rechnen, Nährwerte, Wasser, Suche, Teilen), Backup-Round-Trip v1 bis v5 und was ein Import verändert, Dexie-Upgrade und Rückweg (fake-indexeddb).
 - `npm run build` – Typecheck + Build; `npm run lint` – oxlint.
 - End-to-End-Prüfskripte (Playwright) liegen lokal unter `marketing-video/work/` (nicht eingecheckt).
 
@@ -151,5 +152,5 @@ IndexedDB-Datenbank `7moveup` über Dexie (`src/data/local/db.ts`):
 
 1. Neue Entwicklungsstufen wieder auf einem Feature-Branch (Cloudflare-Preview), `main` erst nach Freigabe.
 2. Marketing-Video neu rendern, wenn der Launch vorbereitet wird (Navigation hat sich geändert; die Szene „Merkt sich alles“ zeigt noch den alten Hinweis „Steigerung möglich · +2 kg“, den es seit 1.8.0 nicht mehr gibt).
-3. Essen weiter: Barcode und Online-Suche (Open Food Facts), dann Supplements, zuletzt Nährwerttabelle per Foto (KI). Jeder Schritt einzeln und erst nach Absprache.
+3. Essen weiter: Barcode und Online-Suche (Open Food Facts), dazu eine Content Security Policy; Supplements; Wochen- und Monatsschnitt (nur Tage mit Einträgen); Nährwerttabelle fotografieren, zuerst mit der Texterkennung des iPhones statt KI; KI-Foto vom Teller zuletzt. Jeder Schritt einzeln und erst nach Absprache.
 4. Bewusst **noch nicht**: Blutwerte, Supabase/Accounts/Cloud-Sync, Planarchive, Dashboards.

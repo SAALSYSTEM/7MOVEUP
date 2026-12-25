@@ -39,7 +39,7 @@ Keine Blob-Videos in V1.
 
 ## Backup
 
-Ein Export enthält nur den aktuellen Nutzer. Format versioniert mit `schemaVersion` (aktuell 4; Version 1 bis 3 werden weiterhin importiert).
+Ein Export enthält nur den aktuellen Nutzer. Format versioniert mit `schemaVersion` (aktuell 5; Version 1 bis 4 werden weiterhin importiert). Was eine ältere Datei noch nicht kennt, lässt der Import stehen (`backupScope`).
 
 ## Supabase später
 

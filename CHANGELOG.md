@@ -2,6 +2,15 @@
 
 Alle nennenswerten Änderungen an 7MOVEUP. Neueste oben.
 
+## Unveröffentlicht
+
+- **Backup schützt das Essen:** Ein Import ersetzt nur noch, was das Backup überhaupt kennen kann. Stammt die Datei aus der Zeit vor Essen, Wasser oder Körperwerten, bleiben diese Bereiche auf dem Gerät stehen (vorher wurden sie geleert).
+- **Vor dem Import** steht da, was neuer ist als das Backup und danach weg wäre (zum Beispiel „Essenseinträge: 24“), mit einem Knopf, um den aktuellen Stand erst zu sichern. „Heute“ empfiehlt sofort ein Backup, wenn Essen eingetragen, aber noch in keinem Backup ist. Der Text unter „Daten sichern“ nennt jetzt auch Essen und Wasser.
+- **Gewicht nach dem Kochen:** freiwilliges Feld im Rezept. Beim Kochen geht Wasser verloren (Braten) oder kommt dazu (Nudeln). Wer das fertige Essen wiegt und das Gewicht einträgt, bekommt beim Abwiegen in Gramm die richtigen Werte. Eine Portion hat mit und ohne Angabe dieselben Kalorien. Unmöglich leichte Angaben werden beim Speichern abgelehnt.
+- **Ballaststoffe, Salz und gesättigte Fettsäuren** stehen im Mengenfenster, im Rezept und am Tag, beim eigenen Lebensmittel als freiwillige Felder und stecken beim Teilen mit in der Nachricht. In der Grunddatenbank sind sie bei rund 99 % der Lebensmittel bekannt. Fehlt eine Angabe bei einem Eintrag, steht am Tag „min.“.
+- **Bereits Eingetragenes** aus der Grunddatenbank bekommt die neuen Angaben beim ersten Start nach dem Update automatisch ergänzt. Vorhandene, selbst angelegte und selbst korrigierte Werte bleiben unangetastet.
+- **Backup-Format 5:** neue freiwillige Felder, Datenbank unverändert (Version 4). Ältere Backups bleiben importierbar; ein neues Backup lässt sich in 1.10.0 und älter nicht importieren. Geteilte Rezepte und Lebensmittel kann 1.10.0 weiterhin übernehmen.
+
 ## 1.10.0 – 2026-12-25
 
 - **Wasser:** Kachel unter den Mahlzeiten mit Gläsern. Antippen füllt ein Glas, mehrere lassen sich auf einmal nachtragen, ein volles Glas antippen leert es wieder. Ist das Ziel erreicht, steht immer noch ein leeres Glas bereit. Jeder Tag hat seine eigene Menge.
