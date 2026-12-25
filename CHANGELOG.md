@@ -2,7 +2,7 @@
 
 Alle nennenswerten Änderungen an 7MOVEUP. Neueste oben.
 
-## Unveröffentlicht
+## 1.11.0 – 2026-12-25
 
 - **Barcode scannen:** oranger Knopf neben der Lebensmittelsuche, am Tag und bei den Zutaten im Rezept. Barcode in den Rahmen halten; sobald er erkannt ist, wird der Rahmen grün, es kommt ein kurzer Ton (nur wenn „Ton“ eingeschaltet ist) und die Kamera geht aus. Schräge, hochkant stehende, leicht unscharfe und schlecht beleuchtete Barcodes werden auch gelesen. Licht lässt sich einschalten, wenn das Handy es anbietet. Alternativ geht die Nummer von Hand.
 - **Beim ersten Mal kurz prüfen:** Unbekannte Produkte schlägt die App bei Open Food Facts nach und zeigt alle Werte in der Reihenfolge der Packung zum Vergleichen. Stimmt etwas nicht, lässt es sich gleich ändern. Passen Kalorien und Nährwerte nicht zusammen, steht das dabei; unmögliche Werte lassen sich nicht übernehmen. Unbekanntes bleibt unbekannt und wird nie zu 0.
