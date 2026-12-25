@@ -2,6 +2,15 @@
 
 Alle nennenswerten Änderungen an 7MOVEUP. Neueste oben.
 
+## 1.11.2 – 2026-12-25
+
+- **Stückgewicht bleibt richtig:** Einen alten Eintrag zu korrigieren oder ein Löschen rückgängig zu machen, ändert das heutige Stückgewicht nicht mehr. Ein Stückgewicht, das nur im Rezept eingestellt wurde, bleibt stehen, auch wenn das Lebensmittel umbenannt oder geändert wird.
+- **Gramm ↔ Stück:** Umschalten ändert die Menge nicht mehr. 15 g sind bei 30 g je Portion jetzt 0,5 Portionen (vorher 1). Viertel lassen sich eintragen, Plus und Minus führen auf glatte Werte.
+- **Neue Version verfügbar:** Heute und Mehr zeigen, wenn eine neue Version bereitliegt, mit „Neu laden“. Bisher erschien sie erst beim zweiten Öffnen. Von selbst lädt die App nie neu, damit nichts Eingetipptes verloren geht.
+- **Backup:** Eine unvollständige Datei wird abgelehnt, statt fehlende Bereiche als leer zu übernehmen. Alle bisherigen Backups (Format 1 bis 6) bleiben importierbar.
+- **Wasser:** Für Trinkziel und Glasgröße aus einer Datei gelten dieselben Grenzen wie beim Einstellen, und die App zeigt höchstens 100 Gläser.
+- Keine Änderung an Datenbank oder Backup-Format.
+
 ## 1.11.1 – 2026-12-25
 
 - **Name im Mengenfenster ändern:** Der Name oben lässt sich antippen (Stift), zum Beispiel um den Geschmack zu ergänzen. Das geht beim Hinzufügen, bei Zutaten im Rezept und bei Einträgen am Tag. Der neue Name gilt auch in der eigenen Liste und in allen Rezepten; andere Tage bleiben, wie sie sind. Die Marke bleibt erhalten, ein leeres Feld ändert nichts.
