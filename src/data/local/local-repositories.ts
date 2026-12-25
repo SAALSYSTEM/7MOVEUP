@@ -1,7 +1,7 @@
 import { planWeekdays } from "@/domain/measure-plans";
 import { defaultBodySettings, normalizeBodySettings } from "@/domain/body";
 import { sortMeasurements } from "@/domain/body-stats";
-import { updateIngredient } from "@/domain/food";
+import { samePiece, updateIngredient } from "@/domain/food";
 import type {
   BodyMeasurement,
   BodySettings,
@@ -366,8 +366,9 @@ export function createLocalRepositories(db: MoveUpDatabase) {
   /**
    * Merkt sich Menge und Stückgewicht für das nächste Mal. Kommt das Lebensmittel aus der Grunddatenbank,
    * steht es ab jetzt in der eigenen Liste. Läuft in der Transaktion des Aufrufers.
+   * `before` = der Eintrag vor dem Ändern.
    */
-  async function rememberFood(entry: FoodEntry) {
+  async function rememberFood(entry: FoodEntry, before?: FoodEntry) {
     const { foodId, profileId, name, base, per100, piece, amount, unit, createdAt } = entry;
     if (!foodId) return;
     const known = await db.foods.get(foodId);
@@ -378,7 +379,9 @@ export function createLocalRepositories(db: MoveUpDatabase) {
     } else if (known.profileId === profileId) {
       // ältere Einträge zu korrigieren ändert den Vorschlag nicht
       const newest = createdAt >= (known.lastUsedAt ?? "");
-      await db.foods.put({ ...known, piece: known.kind === "recipe" ? known.piece : (piece ?? known.piece), ...(newest ? last : {}) });
+      // Ein Stückgewicht zählt nur, wenn es gerade geändert wurde. Hatte ein älterer Eintrag schon ein anderes als heute, betrifft es nur ihn.
+      const newPiece = known.kind === "food" && piece && !samePiece(piece, before?.piece) && (newest || samePiece(before?.piece, known.piece));
+      if (newest || newPiece) await db.foods.put({ ...known, ...(newPiece ? { piece } : {}), ...(newest ? last : {}) });
     }
   }
 
@@ -412,7 +415,7 @@ export function createLocalRepositories(db: MoveUpDatabase) {
           updatedAt: timestamp,
         };
         await db.foods.put(saved);
-        const recipes = all.map((f) => updateIngredient(f, saved)).filter((f) => f !== undefined);
+        const recipes = all.map((f) => updateIngredient(f, saved, existing)).filter((f) => f !== undefined);
         // ein Barcode führt immer zu genau einem Lebensmittel: er wandert zum zuletzt gespeicherten
         const codes = new Set(saved.barcodes?.map((barcode) => barcode.code));
         const others = all
@@ -456,12 +459,16 @@ export function createLocalRepositories(db: MoveUpDatabase) {
       const next: FoodEntry = { ...existing, ...patch, updatedAt: now() };
       await db.transaction("rw", db.foodEntries, db.foods, async () => {
         await db.foodEntries.put(next);
-        await rememberFood(next);
+        await rememberFood(next, existing);
       });
       notifyDataChanged();
     },
     async deleteEntries(ids) {
       await db.foodEntries.bulkDelete(ids);
+      notifyDataChanged();
+    },
+    async restoreEntries(entries) {
+      await db.foodEntries.bulkPut(entries);
       notifyDataChanged();
     },
     async getGoal() {

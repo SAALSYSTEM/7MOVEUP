@@ -656,6 +656,8 @@ export const en: Record<TranslationKey, string> = {
   "calendar.bodyLogged": "Body measurements",
   "calendar.measureDay": "Measurement day",
   "calendar.open": "Open",
+  "update.ready": "New version available",
+  "update.reload": "Reload",
   "backup.never": "No backup yet",
   "backup.today": "Last backup: today",
   "backup.yesterday": "Last backup: yesterday",

@@ -671,6 +671,8 @@ export const de = {
   "calendar.bodyLogged": "Körperwerte",
   "calendar.measureDay": "Messtag",
   "calendar.open": "Offen",
+  "update.ready": "Neue Version verfügbar",
+  "update.reload": "Neu laden",
   "backup.never": "Noch kein Backup erstellt",
   "backup.today": "Letztes Backup: heute",
   "backup.yesterday": "Letztes Backup: gestern",

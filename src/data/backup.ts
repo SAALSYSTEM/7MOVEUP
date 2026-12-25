@@ -13,7 +13,7 @@ export const BACKUP_APP_ID = "7MOVEUP";
  * 4 = + Wasser und Zucker.
  * 5 = + Ballaststoffe, gesättigte Fettsäuren, Salz und das Gewicht nach dem Kochen.
  * 6 = + Marke, Barcodes mit Packungsgröße und Quelle bei Lebensmitteln.
- * Ältere Dateien bleiben importierbar: die neuen Felder sind optional.
+ * Ältere Dateien bleiben importierbar: neue Bereiche ergänzt `migrate`, neue Felder sind optional.
  */
 export const BACKUP_SCHEMA_VERSION = 6;
 
@@ -246,10 +246,10 @@ export const backupSchema = z.object({
   schemaVersion: z.number().int().min(1),
   exportedAt: isoDate,
   profile: profileSchema,
-  customExercises: z.array(exerciseSchema).default([]),
-  exerciseNotes: z.array(noteSchema).default([]),
-  plans: z.array(planSchema).default([]),
-  sessions: z.array(sessionSchema).default([]),
+  customExercises: z.array(exerciseSchema),
+  exerciseNotes: z.array(noteSchema),
+  plans: z.array(planSchema),
+  sessions: z.array(sessionSchema),
   settings: z
     .object({
       soundEnabled: z.boolean().default(true),
@@ -258,15 +258,12 @@ export const backupSchema = z.object({
       customEquipment: z.array(customEquipmentSchema).optional(),
     })
     .default({ soundEnabled: true, hapticsEnabled: true }),
-  // ab Version 2 – fehlen in Version-1-Dateien
   bodySettings: bodySettingsSchema.optional(),
-  measurements: z.array(measurementSchema).default([]),
-  // ab Version 3 – fehlen in älteren Dateien
-  foods: z.array(foodSchema).default([]),
-  foodEntries: z.array(foodEntrySchema).default([]),
+  measurements: z.array(measurementSchema),
+  foods: z.array(foodSchema),
+  foodEntries: z.array(foodEntrySchema),
   foodGoal: foodGoalSchema.optional(),
-  // ab Version 4
-  waterDays: z.array(waterDaySchema).default([]),
+  waterDays: z.array(waterDaySchema),
 });
 
 export type BackupFile = z.infer<typeof backupSchema>;
@@ -287,13 +284,18 @@ export type BackupParseError =
 
 export type BackupParseResult = { ok: true; backup: BackupFile } | { ok: false; error: BackupParseError };
 
+/** Bereiche, die mit einer späteren Version dazukamen. Seitdem steht jeder in jedem Export, auch wenn er leer ist. */
+const SECTION_SINCE = { measurements: 2, foods: 3, foodEntries: 3, waterDays: 4 };
+
 /**
  * Migrationen älterer Schema-Versionen landen hier.
- * 1 bis 6: nichts umzubauen, die jeweils neuen Bereiche und Felder fehlen einfach (Standardwerte greifen).
+ * 1 bis 6: nichts umzubauen. Was es damals noch nicht gab, wird leer ergänzt – und nur das: Fehlt ein Bereich, den die
+ * Version kennt, ist die Datei unvollständig. Als leer übernommen, würde der Import die Daten auf dem Gerät löschen.
  * Neuere Dateien werden abgelehnt statt still Daten zu verlieren.
  */
 function migrate(raw: Record<string, unknown>): Record<string, unknown> {
-  return raw;
+  const unknown = Object.entries(SECTION_SINCE).filter(([, since]) => Number(raw.schemaVersion) < since);
+  return { ...Object.fromEntries(unknown.map(([key]) => [key, []])), ...raw };
 }
 
 export function parseBackup(text: string): BackupParseResult {

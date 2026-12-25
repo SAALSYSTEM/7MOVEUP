@@ -71,6 +71,8 @@ Der Kalender hat keinen eigenen Navigationspunkt; er öffnet sich über „Kalen
 
 - **Reihenfolge beim Eintragen:** eigene Liste (`foods`, zuletzt benutzt zuerst) → Grunddatenbank (liegt der App bei, offline) → selbst anlegen. Online abgefragt wird nur ein unbekannter Barcode. Wer etwas aus der Grunddatenbank einträgt, hat es danach in der eigenen Liste (`id` = `bls-<Code>`), samt letzter Menge und Stückgewicht.
 - **Einträge und Zutaten speichern ihre Werte selbst** (`FoodPortion`: Name, Werte je 100 g/ml, Stückgewicht, Menge). Deshalb bleiben alte Tage richtig, wenn ein Lebensmittel geändert oder gelöscht wird. Rezepte übernehmen geänderte Werte ihrer Zutaten (`updateIngredient`), Tage nie.
+- **Stückgewicht:** Ein Eintrag gibt sein Stückgewicht nur an die Liste weiter, wenn es dort gerade geändert wurde (`rememberFood`). Hatte ein älterer Eintrag bis dahin ein anderes als die Liste heute, betrifft die Änderung nur ihn. Ein Löschen rückgängig zu machen (`restoreEntries`) ändert am Lebensmittel nichts. Umgekehrt genauso: Ein neues Stückgewicht der Liste gilt auch in Rezepten, außer dort wurde ein eigenes eingestellt.
+- **Gramm ↔ Stück** (`amountIn`) behält immer die Menge, auch wenn dabei krumme Zahlen wie 3,23 entstehen. Plus und Minus führen auf glatte Werte (`nextAmount`: ¼ · ½ · 1 · 2 …).
 - **Name im Mengenfenster ändern** (`AmountSheet`, Stift am Namen): gilt für den Eintrag bzw. die Zutat und, wenn das Lebensmittel in der eigenen Liste steht, auch dort und in allen Rezepten. Andere Tage behalten ihren Namen. Geändert wird nur der Name, die Marke hat ihr eigenes Feld beim Lebensmittel. Gespeichert wird erst mit dem Hauptknopf des Fensters; ein leeres Feld ändert nichts.
 - **Rezept = Lebensmittel mit Zutaten:** `per100` und `piece` (eine Portion) werden beim Speichern berechnet, dadurch gibt es nur eine Mengenlogik. Rezepte in Rezepten gibt es nicht. `cookedWeight?` (Gewicht nach dem Kochen) ersetzt beim Verteilen die Summe der Zutaten: Es ändert die Werte je 100 g und das Gewicht einer Portion, nie die Kalorien einer Portion.
 - **„Wie gestern“** gibt es höchstens einmal: für die nächste offene Hauptmahlzeit nach der letzten eingetragenen (`suggestMeal`, schaut 14 Tage zurück). Menge von damals, Werte von heute.
@@ -110,8 +112,14 @@ Der Kalender hat keinen eigenen Navigationspunkt; er öffnet sich über „Kalen
 - Mehr → Daten zeigt immer „Letztes Backup: vor X Tagen“ bzw. „Noch kein Backup erstellt“.
 - Heute zeigt unten eine kleine Zeile; hervorgehoben („Backup empfohlen · …“ + „Backup erstellen“), wenn seit dem letzten Backup ≥ 7 Tage vergangen sind **und** seitdem neue Daten entstanden sind (ohne Backup: erste Daten ≥ 7 Tage alt). Sofort hervorgehoben, wenn Essen eingetragen ist, das letzte Backup aber älter ist als der erste Eintrag („Dein Essen ist noch nicht gesichert“).
 - Kein Popup, kein Modal, keine tägliche Erinnerung. Neues Gerät ohne Daten: kein Hinweis.
+- **Unvollständige Dateien** lehnt der Import ab (`migrate` in `backup.ts`): Fehlt ein Bereich, den die Version der Datei kennt, würde er sonst als leer übernommen und die Daten auf dem Gerät löschen. Ein neuer Bereich gehört deshalb in `SECTION_SINCE`.
 - Das Backup-Datum wird nach erfolgreichem Export gespeichert (nicht bei Abbruch des Teilen-Dialogs). Nach einem Import gilt der Exportzeitpunkt der Datei als letztes Backup.
 - **Import:** `importImpact` vergleicht vorher den Stand auf dem Gerät mit der Datei. Die Rückfrage nennt, was neuer ist und danach weg wäre (mit „Erst aktuellen Stand sichern“), und was stehen bleibt. Was eine Datei nach ihrer Version noch nicht kennen kann (`backupScope`: Körperwerte ab 2, Essen ab 3, Wasser ab 4), rührt der Import nicht an.
+
+### Neue Versionen
+
+- Der Service Worker lädt eine neue Version im Hintergrund, beim Start und beim Zurückkehren in die App. Heute und Mehr zeigen dann „Neue Version verfügbar“ mit „Neu laden“ (`src/services/app-update.ts`). Ohne Antippen wird sie aktiv, sobald die App ganz geschlossen war.
+- Nie von selbst neu laden: Ein gerade eingetipptes Rezept wäre weg.
 
 ## Datenmodell
 

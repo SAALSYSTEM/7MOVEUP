@@ -67,6 +67,50 @@ describe("Essen eintragen", () => {
     await food.updateEntry(older.id, { amount: 9, unit: "piece", piece: { kind: "piece", weight: 4 } });
     expect((await food.getFood("bls-H180100"))?.lastAmount?.amount).toBe(2);
   });
+
+  it("alte Einträge ändern das heutige Stückgewicht nicht – weder beim Korrigieren noch beim Rückgängigmachen", async () => {
+    const { food } = freshDb("food-old-piece");
+    const slice = (weight: number) => ({ kind: "slice" as const, weight });
+    const bread = await food.saveFood({ ...whey, name: "Brot", piece: slice(40) });
+    const current = async () => {
+      const { piece, lastAmount } = (await food.getFood(bread.id))!;
+      return [piece?.weight, lastAmount?.amount];
+    };
+    const [monday] = await food.addEntries("2026-12-21", "breakfast", [toPortion(bread)]);
+    await pause();
+    // neue Packung: beim Eintragen 55 g je Scheibe eingestellt
+    const [friday] = await food.addEntries("2026-12-25", "breakfast", [{ ...toPortion(bread), piece: slice(55), amount: 2 }]);
+    expect(await current()).toEqual([55, 2]);
+
+    await food.updateEntry(monday.id, { amount: 3, unit: "piece", piece: monday.piece });
+    expect(await current()).toEqual([55, 2]);
+    // auch ein berichtigtes Gewicht vom Montag betrifft nur den Montag
+    await food.updateEntry(monday.id, { piece: slice(45) });
+    expect(await current()).toEqual([55, 2]);
+    const before = await food.getEntries("2026-12-21", "2026-12-21");
+    await food.deleteEntries([monday.id]);
+    await food.restoreEntries(before);
+    expect(await food.getEntries("2026-12-21", "2026-12-21")).toEqual(before);
+    expect(await current()).toEqual([55, 2]);
+
+    // in der Liste berichtigt: Den neuesten Eintrag zu ändern, dreht das nicht zurück
+    await food.saveFood({ ...bread, piece: slice(50) });
+    await food.updateEntry(friday.id, { amount: 1, unit: "piece", piece: friday.piece });
+    expect(await current()).toEqual([50, 1]);
+    // dort ausdrücklich geändert, zählt es
+    await food.updateEntry(friday.id, { amount: 1, unit: "piece", piece: slice(52) });
+    expect(await current()).toEqual([52, 1]);
+  });
+
+  it("ein geändertes Stückgewicht wird auch gemerkt, wenn danach schon wieder dasselbe eingetragen wurde", async () => {
+    const { food } = freshDb("food-same-day-piece");
+    const [breakfast] = await food.addEntries("2026-12-25", "breakfast", [nut]);
+    await pause();
+    const [snack] = await food.addEntries("2026-12-25", "snacks", [{ ...nut, amount: 3 }]);
+    await food.updateEntry(breakfast.id, { amount: 1, unit: "piece", piece: { kind: "piece", weight: 4 } });
+    expect(await food.getFood("bls-H180100")).toMatchObject({ piece: { weight: 4 }, lastAmount: { amount: 3 } });
+    expect((await food.getEntries("2026-12-25", "2026-12-25")).find((e) => e.id === snack.id)).toEqual(snack);
+  });
 });
 
 describe("Eigene Lebensmittel und Rezepte", () => {
@@ -100,6 +144,16 @@ describe("Eigene Lebensmittel und Rezepte", () => {
     expect((await food.getFood(breakfast.id))?.ingredients?.map((i) => i.name)).toEqual(["Skyr", "Whey Vanille, ESN"]);
     const entries = await food.getEntries("2026-12-24", "2026-12-25");
     expect(entries.map((e) => [e.name, e.amount])).toEqual([["Whey, ESN", 1], ["Whey Vanille, ESN", 2]]);
+  });
+
+  it("ein Stückgewicht, das nur im Rezept angepasst wurde, bleibt beim Umbenennen des Lebensmittels", async () => {
+    const { food } = freshDb("food-recipe-piece");
+    const own = await food.saveFood(whey);
+    const breakfast = await food.saveFood(recipe([skyr, { ...toPortion(own), piece: { kind: "portion", weight: 45 } }]));
+    await food.saveFood({ ...own, name: "Whey Vanille" });
+    const after = (await food.getFood(breakfast.id))!;
+    expect(after.ingredients?.[1]).toMatchObject({ name: "Whey Vanille", piece: { weight: 45 } });
+    expect(after.per100).toEqual(breakfast.per100);
   });
 
   it("Löschen nimmt es nur aus der Liste – Tage und Rezepte behalten ihre Werte", async () => {

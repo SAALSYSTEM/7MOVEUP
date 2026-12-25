@@ -11,6 +11,7 @@ import { BackupLine } from "@/components/home/backup-line";
 import { MotivationLoop } from "@/components/home/motivation-loop";
 import { AppHeader } from "@/components/layout/app-header";
 import { Page } from "@/components/layout/page";
+import { UpdateNotice } from "@/components/layout/update-notice";
 import { Card, SectionTitle } from "@/components/ui/card";
 import { planRepository, workoutRepository } from "@/data";
 import { measureCardsForDate, plannedPerDay, planWeekdays } from "@/domain/measure-plans";
@@ -99,6 +100,8 @@ export function HomePage() {
           </div>
         }
       />
+
+      <UpdateNotice />
 
       <section className="relative mb-5 overflow-hidden rounded-[28px] border border-white/10 bg-[#101012] p-5 sm:p-7">
         <div aria-hidden className="pointer-events-none absolute -right-24 -top-24 h-64 w-64 rounded-full bg-accent/10 blur-3xl" />

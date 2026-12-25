@@ -24,6 +24,21 @@ describe("Export/Import", () => {
     expect(broken.ok === false && broken.error.kind).toBe("invalid_data");
   });
 
+  it("lehnt eine unvollständige Datei ab, statt den fehlenden Bereich als leer zu übernehmen", async () => {
+    const file = JSON.parse(JSON.stringify(await freshDb("incomplete").backup.exportCurrentProfile()));
+    const since = { customExercises: 1, exerciseNotes: 1, plans: 1, sessions: 1, measurements: 2, foods: 3, foodEntries: 3, waterDays: 4 };
+    for (const [section, version] of Object.entries(since)) {
+      const { [section]: _, ...rest } = file;
+      for (let schemaVersion = 1; schemaVersion <= BACKUP_SCHEMA_VERSION; schemaVersion += 1) {
+        // vor dieser Version gab es den Bereich noch nicht: dann fehlt er zu Recht
+        expect(parseBackup(JSON.stringify({ ...rest, schemaVersion })).ok, `${section} in Format ${schemaVersion}`).toBe(schemaVersion < version);
+      }
+    }
+    const { foods: _, ...rest } = file;
+    const result = parseBackup(JSON.stringify(rest));
+    expect(result.ok === false && result.error.kind === "invalid_data" && result.error.issues[0]).toMatch(/^foods: /);
+  });
+
   it("legt beim ersten Start ein Profil ohne Namen an (Fallback ICH/ME)", async () => {
     const { repos } = freshDb("first-start");
     const profile = await repos.profiles.getCurrent();

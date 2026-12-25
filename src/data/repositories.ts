@@ -117,6 +117,8 @@ export interface FoodRepository {
   addEntries(date: string, meal: Meal, portions: FoodPortion[]): Promise<FoodEntry[]>;
   updateEntry(id: string, patch: Partial<Pick<FoodPortion, "name" | "amount" | "unit" | "piece">>): Promise<void>;
   deleteEntries(ids: string[]): Promise<void>;
+  /** macht das Löschen rückgängig: Einträge genau wie vorher, ohne Einfluss auf Menge und Stückgewicht für das nächste Mal */
+  restoreEntries(entries: FoodEntry[]): Promise<void>;
   getGoal(): Promise<FoodGoal | undefined>;
   saveGoal(goal: Omit<FoodGoal, "profileId" | "updatedAt">): Promise<FoodGoal>;
   /** getrunkenes Wasser eines Tages in ml */

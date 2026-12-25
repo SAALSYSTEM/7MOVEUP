@@ -10,6 +10,8 @@ type StepperProps = {
   /** zugänglicher Name, z. B. "Wiederholungen Satz 1" */
   label: string;
   step?: number;
+  /** eigene Stufen statt fester Schrittweite: nächster Wert nach oben (1) oder unten (-1) */
+  next?: (value: number, direction: 1 | -1) => number;
   min?: number;
   max?: number;
   /** Dezimalstellen erlauben (Gewicht) */
@@ -40,6 +42,7 @@ export function Stepper({
   onChange,
   label,
   step = 1,
+  next,
   min = 0,
   max = 9999,
   decimal = false,
@@ -56,7 +59,9 @@ export function Stepper({
   const shown = draft ?? format(value);
 
   const clamp = (v: number) => Math.min(max, Math.max(min, Math.round(v * 100) / 100));
-  const bump = (direction: 1 | -1) => onChange(clamp((value ?? 0) + direction * step));
+  const current = value ?? 0;
+  const lower = clamp(next ? next(current, -1) : current - step);
+  const higher = clamp(next ? next(current, 1) : current + step);
 
   const buttonClass = cn(
     "flex shrink-0 items-center justify-center rounded-full bg-elevated text-fg transition active:scale-95 active:bg-[#26262a] disabled:opacity-30",
@@ -68,8 +73,8 @@ export function Stepper({
       <button
         type="button"
         className={buttonClass}
-        onClick={() => bump(-1)}
-        disabled={disabled || (value ?? 0) <= min}
+        onClick={() => onChange(lower)}
+        disabled={disabled || lower >= current}
         aria-label={t("common.decrease", { label })}
       >
         <Minus size={18} strokeWidth={2.5} aria-hidden />
@@ -118,8 +123,8 @@ export function Stepper({
       <button
         type="button"
         className={buttonClass}
-        onClick={() => bump(1)}
-        disabled={disabled || (value ?? 0) >= max}
+        onClick={() => onChange(higher)}
+        disabled={disabled || higher <= current}
         aria-label={t("common.increase", { label })}
       >
         <Plus size={18} strokeWidth={2.5} aria-hidden />

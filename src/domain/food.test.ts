@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  amountIn,
   checkPer100,
   dayBar,
   extrasOf,
   goalMacros,
+  nextAmount,
   portionNutrition,
   rawWeight,
   recipeValues,
@@ -57,6 +59,37 @@ describe("Mengen", () => {
     // Stückgewicht inzwischen entfernt → „3 Stück“ geht nicht mehr
     expect(usualAmount({ lastAmount: { amount: 3, unit: "piece" } })).toEqual({ amount: 100, unit: "base" });
   });
+
+  it("Umschalten zwischen Gramm und Stück behält die Menge", () => {
+    const toPiece = (amount: number, weight: number) => amountIn("piece", { amount, unit: "base", piece: { kind: "portion", weight } });
+    expect([toPiece(15, 30), toPiece(45, 30), toPiece(125, 250), toPiece(90, 30)]).toEqual([0.5, 1.5, 0.5, 3]);
+    expect(amountIn("base", { amount: 0.5, unit: "piece", piece: { kind: "portion", weight: 31 } })).toBe(15.5);
+    // hin und zurück kommt immer dieselbe Zahl heraus
+    for (const weight of [0.5, 2.5, 5, 31, 31.3, 250, 1234, 5000]) {
+      for (const amount of [0.5, 1, 7.75, 33, 100, 125, 999, 5000]) {
+        expect(amountIn("base", { amount: toPiece(amount, weight), unit: "piece", piece: { kind: "portion", weight } })).toBe(amount);
+      }
+    }
+  });
+
+  it("Plus und Minus führen auf glatte Werte, auch von einer krummen Menge aus", () => {
+    const walk = (unit: FoodPortion["unit"], from: number, direction: 1 | -1, steps: number) => {
+      const seen = [from];
+      for (let i = 0; i < steps; i += 1) seen.push(nextAmount(unit, seen[i], direction));
+      return seen.slice(1);
+    };
+    expect(walk("piece", 1, 1, 3)).toEqual([2, 3, 4]);
+    expect(walk("piece", 3, -1, 5)).toEqual([2, 1, 0.5, 0.25, 0.25]);
+    expect(walk("piece", 0.16, 1, 4)).toEqual([0.25, 0.5, 1, 2]);
+    expect(walk("piece", 3.225806, 1, 2)).toEqual([4, 5]);
+    expect(walk("piece", 3.225806, -1, 2)).toEqual([3, 2]);
+    expect(walk("piece", 3.0000001, -1, 1)).toEqual([2]);
+    expect(walk("base", 8, 1, 4)).toEqual([9, 10, 15, 20]);
+    expect(walk("base", 15.5, 1, 2)).toEqual([20, 25]);
+    expect(walk("base", 15.5, -1, 4)).toEqual([15, 10, 5, 4]);
+    expect(walk("base", 100, 1, 2)).toEqual([110, 120]);
+    expect(walk("base", 2, -1, 2)).toEqual([1, 1]);
+  });
 });
 
 describe("Rezepte", () => {
@@ -78,6 +111,18 @@ describe("Rezepte", () => {
     expect(updated?.ingredients?.[0]).toMatchObject({ name: "Skyr Vanille", amount: 250, unit: "base" });
     expect(portionNutrition(toPortion(updated!)).kcal).toBeCloseTo(200 + 139.2 + 35.2);
     expect(updateIngredient(recipe, food({ id: "anderes" }))).toBeUndefined();
+  });
+
+  it("ein neues Stückgewicht gilt auch im Rezept – außer dort wurde ein eigenes eingestellt", () => {
+    const slice = (weight: number) => ({ kind: "slice" as const, weight });
+    const before = food({ id: "brot", name: "Brot", piece: slice(40) });
+    const weights = (piece: Food["piece"], changed: Food) => {
+      const list = [{ ...toPortion(before), piece, amount: 2, unit: "piece" as const, id: "i1" }];
+      return updateIngredient(food({ id: "r1", kind: "recipe", ingredients: list, ...recipeValues(list, 1) }), changed, before)?.ingredients?.[0].piece?.weight;
+    };
+    expect(weights(slice(40), { ...before, piece: slice(55) })).toBe(55);
+    expect(weights(slice(60), { ...before, piece: slice(55) })).toBe(60);
+    expect(weights(slice(60), { ...before, name: "Vollkornbrot" })).toBe(60);
   });
 
   it("ohne Stückgewicht bleibt die Menge in Gramm erhalten", () => {
@@ -157,6 +202,13 @@ describe("Wasser", () => {
   it("ohne eigene Angabe 2 Liter in Gläsern zu 250 ml", () => {
     expect(waterGoal()).toEqual(goal);
     expect(waterGoal({ glassMl: 200 })).toEqual({ waterMl: 2000, glassMl: 200 });
+  });
+
+  it("unsinnige Werte aus einer veränderten Datei legen die Anzeige nicht lahm", () => {
+    expect(waterGoal({ waterMl: 1e9, glassMl: 0.01 })).toEqual({ waterMl: 5000, glassMl: 100 });
+    expect(waterGoal({ waterMl: 1, glassMl: 1e9 })).toEqual({ waterMl: 500, glassMl: 1000 });
+    expect(waterGlasses(0, waterGoal({ waterMl: 1e9, glassMl: 0.01 }))).toHaveLength(50);
+    expect(waterGlasses(1e12, goal)).toHaveLength(100);
   });
 
   it("zeigt so viele Gläser, wie das Ziel braucht – danach steht immer ein leeres bereit", () => {

@@ -17,7 +17,7 @@ export function pieceLabel(t: Translate, kind: PieceKind, count: number): string
 /** „2 Scheiben“, „250 g“, „200 ml“ */
 export function amountText(t: Translate, language: Language, p: Pick<FoodPortion, "amount" | "unit" | "piece" | "base">): string {
   const label = p.unit === "piece" && p.piece ? pieceLabel(t, p.piece.kind, p.amount) : p.base;
-  return `${formatAmount(p.amount, language, 1)} ${label}`;
+  return `${formatAmount(p.amount, language, 2)} ${label}`;
 }
 
 /** „180 g, 55 g Eiweiß“ */

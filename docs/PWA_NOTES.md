@@ -6,6 +6,7 @@
 - YouTube-/Web-Video bleibt Online-Inhalt.
 - Timer und Trainingslog sollen ohne Internet funktionieren.
 - Web Audio erst nach einem Nutzer-Tap initialisieren.
+- **Neue Versionen:** `registerType: "prompt"` in `vite.config.ts`. Bis 1.11.1 stand dort `autoUpdate`; das wirkte nicht, weil das Plugin `skipWaiting` nur zusammen mit seinem eigenen `injectRegister` setzt. Eine neue Version erschien deshalb erst beim zweiten Öffnen. Bewusst nicht auf `skipWaiting` umgestellt: Die Seite würde dann mitten in einer Eingabe neu laden.
 
 ## iPhone (Home-Bildschirm-App)
 

@@ -23,7 +23,8 @@ export default defineConfig({
     react(),
     tailwindcss(),
     VitePWA({
-      registerType: "autoUpdate",
+      // neue Version erst auf Knopfdruck, siehe src/services/app-update.ts
+      registerType: "prompt",
       injectRegister: false,
       includeAssets: ["icons/favicon-32.png", "icons/apple-touch-icon-180.png", "icons/header-icon-64.png"],
       manifest: {

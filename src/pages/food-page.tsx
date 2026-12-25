@@ -68,7 +68,7 @@ export function FoodPage() {
     await foodRepository.deleteEntries([entry.id]);
     toast(t("food.entryDeleted", { name: entry.name }), {
       label: t("common.undo"),
-      onClick: () => void foodRepository.addEntries(entry.date, entry.meal, [entry]),
+      onClick: () => void foodRepository.restoreEntries([entry]),
     });
   };
 

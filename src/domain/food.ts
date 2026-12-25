@@ -9,6 +9,7 @@ import {
   type Macros,
   type Meal,
   type Nutrition,
+  type Piece,
   type RecipeIngredient,
 } from "./types";
 
@@ -86,11 +87,29 @@ export function toPortion(food: Pick<Food, "id" | "name" | "brand" | "base" | "p
   return { foodId: food.id, name: foodLabel(food), base: food.base, per100: food.per100, piece: food.piece, ...usualAmount(food) };
 }
 
-/** Schrittweite der Plus-/Minus-Knöpfe */
-export function amountStep(unit: FoodPortion["unit"], amount: number): number {
-  if (unit === "piece") return amount < 1 ? 0.5 : 1;
-  if (amount < 10) return 1;
-  return amount < 100 ? 5 : 10;
+/** Dieselbe Menge in der anderen Einheit: 15 g sind bei 30 g je Portion eine halbe. Gerundet wird nur, was niemand sieht. */
+export function amountIn(unit: FoodPortion["unit"], p: Pick<FoodPortion, "amount" | "unit" | "piece">): number {
+  const weight = portionWeight(p);
+  return unit === "piece" && p.piece ? Math.round((weight / p.piece.weight) * 1e6) / 1e6 : Math.round(weight * 100) / 100;
+}
+
+/**
+ * Nächster glatter Wert für die Plus-/Minus-Knöpfe, auch wenn die Menge gerade krumm ist:
+ * Stücke ¼ · ½ · 1 · 2 · 3 …, Gramm je nach Menge in 1er-, 5er- oder 10er-Schritten.
+ */
+export function nextAmount(unit: FoodPortion["unit"], current: number, direction: 1 | -1): number {
+  const amount = Math.round(current * 100) / 100;
+  const up = direction > 0;
+  if (unit === "piece") {
+    if (up) return amount < 0.25 ? 0.25 : amount < 0.5 ? 0.5 : Math.floor(amount) + 1;
+    return amount > 1 ? Math.ceil(amount) - 1 : amount > 0.5 ? 0.5 : 0.25;
+  }
+  const step = amount < 10 ? 1 : amount < 100 ? 5 : 10;
+  return up ? (Math.floor(amount / step) + 1) * step : Math.max(1, (Math.ceil(amount / step) - 1) * step);
+}
+
+export function samePiece(a?: Piece, b?: Piece): boolean {
+  return a?.kind === b?.kind && a?.weight === b?.weight;
 }
 
 // ------------------------------------------------------------------ Rezepte
@@ -132,12 +151,19 @@ export function withFoodValues<T extends FoodPortion>(portion: T, food: Food): T
   return portion.unit === "piece" && !food.piece ? { ...next, amount: portionWeight(portion), unit: "base" } : next;
 }
 
-/** Übernimmt geänderte Werte eines Lebensmittels in ein Rezept. `undefined` = Zutat kommt nicht vor. */
-export function updateIngredient(recipe: Food, food: Food): Food | undefined {
+/**
+ * Übernimmt geänderte Werte eines Lebensmittels in ein Rezept. `undefined` = Zutat kommt nicht vor.
+ * `before` = das Lebensmittel bisher: Weicht das Stückgewicht im Rezept davon ab, wurde es dort angepasst und bleibt.
+ */
+export function updateIngredient(recipe: Food, food: Food, before?: Food): Food | undefined {
   if (!recipe.ingredients?.some((i) => i.foodId === food.id)) return undefined;
   return withIngredients(
     recipe,
-    recipe.ingredients.map((i) => (i.foodId === food.id ? withFoodValues(i, food) : i)),
+    recipe.ingredients.map((i) => {
+      if (i.foodId !== food.id) return i;
+      const adjusted = i.piece && !samePiece(i.piece, before?.piece);
+      return withFoodValues(i, adjusted ? { ...food, piece: i.piece } : food);
+    }),
   );
 }
 
@@ -188,9 +214,13 @@ export const WATER_LIMITS = {
   glassMl: { min: 100, max: 1000, step: 50 },
 } as const;
 
-/** Trinkziel und Glasgröße; ohne eigene Angabe 2 Liter und 250 ml */
+/** So viele Gläser zeigt die App höchstens, auch wenn in einer Backup-Datei unmöglich viel Wasser steht */
+const MAX_GLASSES = 100;
+
+/** Trinkziel und Glasgröße; ohne eigene Angabe 2 Liter und 250 ml. Es gelten dieselben Grenzen wie beim Einstellen. */
 export function waterGoal(goal?: Pick<FoodGoal, "waterMl" | "glassMl">): { waterMl: number; glassMl: number } {
-  return { waterMl: goal?.waterMl ?? 2000, glassMl: goal?.glassMl ?? 250 };
+  const within = (value: number, { min, max }: { min: number; max: number }) => Math.min(max, Math.max(min, value));
+  return { waterMl: within(goal?.waterMl ?? 2000, WATER_LIMITS.waterMl), glassMl: within(goal?.glassMl ?? 250, WATER_LIMITS.glassMl) };
 }
 
 /**
@@ -198,7 +228,7 @@ export function waterGoal(goal?: Pick<FoodGoal, "waterMl" | "glassMl">): { water
  * ein leeres bereit. Gespeichert werden ml – nach einem Wechsel der Glasgröße kann ein Glas deshalb halb voll sein.
  */
 export function waterGlasses(ml: number, { waterMl, glassMl }: { waterMl: number; glassMl: number }): number[] {
-  const count = Math.max(Math.ceil(waterMl / glassMl), Math.floor(ml / glassMl) + 1);
+  const count = Math.min(MAX_GLASSES, Math.max(Math.ceil(waterMl / glassMl), Math.floor(ml / glassMl) + 1));
   return Array.from({ length: count }, (_, index) => Math.min(1, Math.max(0, ml / glassMl - index)));
 }
 

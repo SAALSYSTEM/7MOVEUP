@@ -10,7 +10,7 @@ import { Sheet } from "@/components/ui/sheet";
 import { Stepper } from "@/components/ui/stepper";
 import { foodRepository } from "@/data";
 import { withBarcode } from "@/domain/barcode";
-import { amountStep, foodLabel, portionNutrition, portionWeight } from "@/domain/food";
+import { amountIn, foodLabel, nextAmount, portionNutrition, portionWeight } from "@/domain/food";
 import type { Food, FoodBarcode, FoodPortion } from "@/domain/types";
 import { useOnce } from "@/hooks/use-once";
 import { fiberSaltText, formatAmount, pieceLabel } from "@/lib/food-format";
@@ -124,8 +124,7 @@ function AmountForm({ portion, name, submitLabel, onSubmit, food, pack, onDelete
   const switchUnit = (next: FoodPortion["unit"]) => {
     if (next === unit || !piece) return;
     setUnit(next);
-    // beim Umschalten möglichst dieselbe Menge behalten
-    setAmount(next === "base" ? Math.round(weight) : Math.max(1, Math.round(weight / piece.weight)));
+    if (amount) setAmount(amountIn(next, current));
   };
 
   return (
@@ -153,8 +152,8 @@ function AmountForm({ portion, name, submitLabel, onSubmit, food, pack, onDelete
           label={t("food.amount")}
           value={amount}
           onChange={setAmount}
-          step={amountStep(unit, amount ?? 0)}
-          min={unit === "piece" ? 0.5 : 1}
+          next={(value, direction) => nextAmount(unit, value, direction)}
+          min={0.01}
           max={unit === "piece" ? 999 : MAX_AMOUNT}
         />
         <p className="tabular mt-1 text-center text-sm font-semibold text-muted">

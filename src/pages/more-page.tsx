@@ -6,6 +6,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useApp } from "@/app/app-context";
 import { AppHeader, PageTitle } from "@/components/layout/app-header";
 import { Page } from "@/components/layout/page";
+import { UpdateNotice } from "@/components/layout/update-notice";
 import { Button } from "@/components/ui/button";
 import { Card, SectionTitle } from "@/components/ui/card";
 import { ConfirmSheet } from "@/components/ui/confirm-sheet";
@@ -114,6 +115,7 @@ export function MorePage() {
   return (
     <Page>
       <AppHeader left={<PageTitle>{t("more.title")}</PageTitle>} />
+      <UpdateNotice />
 
       <div className="space-y-8">
         <Section title={t("more.profile")} id="profile">
