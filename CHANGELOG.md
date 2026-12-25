@@ -2,7 +2,7 @@
 
 Alle nennenswerten Änderungen an 7MOVEUP. Neueste oben.
 
-## Unveröffentlicht
+## 1.10.0 – 2026-12-25
 
 - **Wasser:** Kachel unter den Mahlzeiten mit Gläsern. Antippen füllt ein Glas, mehrere lassen sich auf einmal nachtragen, ein volles Glas antippen leert es wieder. Ist das Ziel erreicht, steht immer noch ein leeres Glas bereit. Jeder Tag hat seine eigene Menge.
 - **Trinkziel und Glasgröße** stehen unter „Ziel“ (Standard 2 Liter, Glas 250 ml; in Schritten von 50 ml, also auch 200 ml). Ändert sich die Glasgröße, bleibt die getrunkene Menge gleich.
