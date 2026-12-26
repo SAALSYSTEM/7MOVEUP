@@ -20,9 +20,9 @@ export function amountText(t: Translate, language: Language, p: Pick<FoodPortion
   return `${formatAmount(p.amount, language, 2)} ${label}`;
 }
 
-/** „180 g, 55 g Eiweiß“ */
+/** „180 g, 55 g Eiweiß“, bei Geschätztem mit „KI-Schätzung · “ davor */
 export function entryDetail(t: Translate, language: Language, p: FoodPortion): string {
-  return `${amountText(t, language, p)}, ${formatAmount(portionNutrition(p).protein, language)} g ${t("food.protein")}`;
+  return `${p.estimated ? `${t("ai.result")} · ` : ""}${amountText(t, language, p)}, ${formatAmount(portionNutrition(p).protein, language)} g ${t("food.protein")}`;
 }
 
 /** „Zucker 18 g“ · „Salz 0,08 g“. Salz braucht eine Stelle mehr als der Rest, sonst wäre es fast überall 0. */

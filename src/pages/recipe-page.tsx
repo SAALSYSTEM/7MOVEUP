@@ -5,11 +5,10 @@ import { useNavigate, useParams } from "react-router-dom";
 import { useApp } from "@/app/app-context";
 import { AddFoodSheet } from "@/components/food/add-food-sheet";
 import { AmountSheet } from "@/components/food/amount-sheet";
-import { MACROS } from "@/components/food/macros";
+import { IngredientList, NutritionCard } from "@/components/food/recipe-parts";
 import { EmptyState, Page } from "@/components/layout/page";
 import { SubHeader } from "@/components/layout/sub-header";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { ConfirmSheet } from "@/components/ui/confirm-sheet";
 import { Input } from "@/components/ui/input";
 import { FieldError, FieldHint, Label } from "@/components/ui/label";
@@ -17,13 +16,12 @@ import { NumberField } from "@/components/ui/number-field";
 import { Stepper } from "@/components/ui/stepper";
 import { useToast } from "@/components/ui/toast";
 import { foodRepository } from "@/data";
-import { checkPer100, portionNutrition, rawWeight, recipeValues, totalOf } from "@/domain/food";
+import { checkPer100, rawWeight, recipeValues, totalOf } from "@/domain/food";
 import type { Food, FoodPortion, RecipeIngredient } from "@/domain/types";
 import { useData } from "@/hooks/use-data";
 import { useShareFood } from "@/hooks/use-share-food";
-import { amountText, extraText, fiberSaltText, formatAmount } from "@/lib/food-format";
+import { formatAmount } from "@/lib/food-format";
 import { createId } from "@/lib/id";
-import { cn } from "@/lib/utils";
 
 const LIST_PATH = "/food/items";
 
@@ -82,7 +80,6 @@ export function RecipePage() {
   const number = (value: number) => formatAmount(value, language);
   const values = recipeValues(ingredients, portions, cookedWeight || undefined);
   const perPortion = totalOf([{ name, amount: 1, unit: "piece", ...values }]);
-  const more = fiberSaltText(t, language, perPortion);
   // leichter als das, was an Nährstoffen drinsteckt, kann das fertige Essen nicht sein
   const tooLight = Boolean(values.cookedWeight) && ["kcal_too_high", "macros_too_high"].includes(checkPer100(values.per100) ?? "");
 
@@ -122,56 +119,14 @@ export function RecipePage() {
           <FieldError>{submitted && !name.trim() && t("food.nameRequired")}</FieldError>
         </div>
 
-        <section className="rounded-3xl border border-white/10 bg-[#101012] px-[18px] py-4">
-          <p className="tabular text-[34px] font-black leading-none tracking-[-0.03em]">
-            {number(perPortion.kcal)} <span className="text-[15px] font-semibold tracking-normal text-muted">{t("food.kcalPerPortion")}</span>
-          </p>
-          <dl className="mt-3.5 grid grid-cols-[minmax(0,1fr)_minmax(max-content,1fr)_minmax(0,1fr)] gap-3">
-            {MACROS.map((macro) => {
-              const part = macro.part && perPortion[macro.part];
-              return (
-                <div key={macro.key} className="flex flex-col">
-                  <dt className="order-2 flex items-center gap-1.5 text-[13px] text-muted">
-                    <span className={cn("h-2 w-2 rounded-[3px]", macro.color)} aria-hidden />
-                    {t(macro.labelKey)}
-                  </dt>
-                  <dd className="tabular order-1 text-lg font-black">{number(perPortion[macro.key])} g</dd>
-                  {macro.part && part !== undefined && <dd className="tabular order-3 text-xs text-muted">{extraText(t, language, macro.part, part)}</dd>}
-                </div>
-              );
-            })}
-          </dl>
-          {more && <p className="tabular mt-3 border-t border-line pt-2.5 text-xs text-muted">{more}</p>}
-        </section>
+        <NutritionCard nutrition={perPortion} unit={t("food.kcalPerPortion")} />
 
         <section>
           <h2 className="mb-2 text-[13px] font-bold text-muted">{t("food.ingredients")}</h2>
           {ingredients.length === 0 ? (
             <EmptyState>{t("food.noIngredients")}</EmptyState>
           ) : (
-            <Card className="divide-y divide-line overflow-hidden">
-              {ingredients.map((ingredient) => {
-                const nutrition = portionNutrition(ingredient);
-                return (
-                  <button
-                    key={ingredient.id}
-                    type="button"
-                    onClick={() => setEditing({ ingredient, open: true })}
-                    className="flex min-h-[58px] w-full items-center justify-between gap-3 py-1 pl-4 pr-2 text-left active:bg-white/5"
-                  >
-                    <span className="min-w-0">
-                      <span className="block text-[15px] font-bold leading-snug">{ingredient.name}</span>
-                      <span className="tabular mt-0.5 block text-[13px] text-muted">
-                        {number(nutrition.kcal)} kcal, {number(nutrition.protein)} g {t("food.protein")}
-                      </span>
-                    </span>
-                    <span className="tabular flex h-11 min-w-[84px] shrink-0 items-center justify-center rounded-xl border border-line bg-elevated px-3 text-sm font-bold">
-                      {amountText(t, language, ingredient)}
-                    </span>
-                  </button>
-                );
-              })}
-            </Card>
+            <IngredientList ingredients={ingredients} onEdit={(ingredient) => setEditing({ ingredient, open: true })} />
           )}
           <FieldError>{submitted && ingredients.length === 0 && t("food.ingredientsRequired")}</FieldError>
           <Button variant="secondary" className="mt-2.5 w-full" onClick={() => setAdding(true)}>

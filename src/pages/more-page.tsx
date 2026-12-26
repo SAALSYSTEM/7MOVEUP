@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 
 import { useApp } from "@/app/app-context";
+import { AiAccess } from "@/components/food/ai-access";
 import { AppHeader, PageTitle } from "@/components/layout/app-header";
 import { Page } from "@/components/layout/page";
 import { UpdateNotice } from "@/components/layout/update-notice";
@@ -213,6 +214,10 @@ export function MorePage() {
               }
             />
           </Card>
+        </Section>
+
+        <Section title={t("ai.result")} id="ai">
+          <AiAccess />
         </Section>
 
         <Section title={t("more.data")} id="data">

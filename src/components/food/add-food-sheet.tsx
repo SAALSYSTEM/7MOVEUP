@@ -1,4 +1,4 @@
-import { PenLine, Plus, ScanBarcode, Search, X } from "lucide-react";
+import { PenLine, Plus, ScanBarcode, Search, Sparkles, X, type LucideIcon } from "lucide-react";
 import { useDeferredValue, useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { useApp } from "@/app/app-context";
@@ -11,8 +11,10 @@ import { foodLabel, portionNutrition, toPortion } from "@/domain/food";
 import { searchFoods, searchText } from "@/domain/food-search";
 import type { Food, FoodBarcode, FoodPortion } from "@/domain/types";
 import { useData } from "@/hooks/use-data";
+import { useEstimate } from "@/hooks/use-estimate";
 import { useScanner } from "@/hooks/use-scanner";
 import { amountText, formatAmount } from "@/lib/food-format";
+import { useAiCode } from "@/services/estimate";
 
 import { AmountSheet } from "./amount-sheet";
 import { ItemSheet } from "./item-sheet";
@@ -48,6 +50,8 @@ export function AddFoodSheet({ open, onClose, title, description, submitLabel, o
   const [choiceOpen, setChoiceOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const { Scanner, ...scan } = useScanner();
+  const { Estimate, ...estimate } = useEstimate();
+  const aiCode = useAiCode();
 
   // bei jedem Öffnen frisch anfangen
   const [wasOpen, setWasOpen] = useState(open);
@@ -61,6 +65,7 @@ export function AddFoodSheet({ open, onClose, title, description, submitLabel, o
       setCreateOpen(false);
     }
     scan.stop();
+    estimate.stop();
   }
 
   // Grunddatenbank erst laden, wenn sie gebraucht wird – und nach dem Aufgleiten des Fensters, damit nichts ruckelt
@@ -113,7 +118,7 @@ export function AddFoodSheet({ open, onClose, title, description, submitLabel, o
         description={description}
         tall
         // Escape schließt nur das oberste Fenster
-        dismissible={!choiceOpen && !createOpen && !scan.open}
+        dismissible={!choiceOpen && !createOpen && !scan.open && !estimate.open}
         footer={
           added && (
             <Button size="lg" className="w-full" onClick={onClose}>
@@ -203,13 +208,11 @@ export function AddFoodSheet({ open, onClose, title, description, submitLabel, o
 
           <section>
             <h3 className="mb-2 text-[13px] font-bold text-muted">{t("food.missing")}</h3>
-            <button type="button" onClick={() => setCreateOpen(true)} className="flex min-h-14 w-full items-center gap-3.5 rounded-2xl border border-line px-3.5 py-1.5 text-left">
-              <PenLine size={20} className="shrink-0 text-accent-light" aria-hidden />
-              <span>
-                <span className="block text-[15px] font-semibold">{t("food.create")}</span>
-                <span className="block text-[13px] text-muted">{t("food.createHint")}</span>
-              </span>
-            </button>
+            <div className="space-y-2">
+              <OtherWay icon={PenLine} title={t("food.create")} hint={t("food.createHint")} onClick={() => setCreateOpen(true)} />
+              {/* bewusst zuletzt: Suchen, Scannen und Anlegen sind genauer */}
+              {aiCode && !ingredientsOnly && <OtherWay icon={Sparkles} title={t("ai.open")} hint={t("ai.openHint")} onClick={() => void estimate.start()} />}
+            </div>
           </section>
         </div>
       </Sheet>
@@ -245,6 +248,9 @@ export function AddFoodSheet({ open, onClose, title, description, submitLabel, o
           }}
         />
       )}
+      {Estimate && (
+        <Estimate.EstimateSheet open={open && estimate.open} onClose={estimate.stop} initialText={query.trim()} submitLabel={submitLabel} onAdd={add} />
+      )}
     </>
   );
 }
@@ -255,6 +261,19 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
       <h3 className="mb-2 text-[13px] font-bold text-muted">{title}</h3>
       <ul className="space-y-2">{children}</ul>
     </section>
+  );
+}
+
+/** Knopf unter „Nicht dabei?“ */
+function OtherWay({ icon: Icon, title, hint, onClick }: { icon: LucideIcon; title: string; hint: string; onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} className="flex min-h-14 w-full items-center gap-3.5 rounded-2xl border border-line px-3.5 py-1.5 text-left">
+      <Icon size={20} className="shrink-0 text-accent-light" aria-hidden />
+      <span>
+        <span className="block text-[15px] font-semibold">{title}</span>
+        <span className="block text-[13px] text-muted">{hint}</span>
+      </span>
+    </button>
   );
 }
 
