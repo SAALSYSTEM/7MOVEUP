@@ -1,8 +1,10 @@
+import type { Language } from "./types";
+
 /**
- * 10 kurze Tagessprüche (2–5 Wörter). Ein Spruch gilt den ganzen Kalendertag,
- * auf der Startseite läuft er Wort für Wort in einer Endlosschleife.
+ * Kurze Tagessprüche (2–5 Wörter). Ein Spruch gilt den ganzen Kalendertag, auf der Startseite läuft er Wort für Wort in
+ * einer Endlosschleife. Das längste Wort bestimmt die Schriftgröße, deshalb höchstens 9 Buchstaben je Wort.
  */
-export const DAILY_QUOTES: readonly (readonly string[])[] = [
+const ENGLISH: readonly (readonly string[])[] = [
   ["FEEL", "GOOD", "TODAY"],
   ["MOVE", "AND", "BREATHE"],
   ["STRONGER", "EVERY", "DAY"],
@@ -13,25 +15,41 @@ export const DAILY_QUOTES: readonly (readonly string[])[] = [
   ["SHOW", "UP", "TODAY"],
   ["PUSH", "BREATHE", "REPEAT"],
   ["MAKE", "TODAY", "COUNT"],
+  ["STRONG", "BODY", "CALM", "MIND"],
+  ["DONE", "BEATS", "PERFECT"],
+  ["LIFT", "REST", "GROW"],
+  ["EARN", "YOUR", "SHOWER"],
+  ["KEEP", "GOING"],
+];
+const GERMAN: readonly (readonly string[])[] = [
+  ["EINFACH", "MACHEN"],
+  ["BEWEGUNG", "MACHT", "DEN", "KOPF", "FREI"],
+  ["SCHRITT", "FÜR", "SCHRITT"],
+  ["DU", "SCHAFFST", "DAS"],
+  ["JEDER", "SATZ", "ZÄHLT"],
+  ["EINE", "GEHT", "NOCH"],
+  ["KURZ", "SCHWITZEN", "LANGE", "STOLZ"],
+  ["ERST", "TRAINING", "DANN", "COUCH"],
+  ["DEIN", "TEMPO", "DEIN", "WEG"],
+  ["PAUSE", "GEHÖRT", "DAZU"],
 ];
 
+/** In der deutschen App laufen beide Sprachen gemischt, in der englischen nur englische Sprüche. */
+export const DAILY_QUOTES: Record<Language, readonly (readonly string[])[]> = { de: [...ENGLISH, ...GERMAN], en: ENGLISH };
+
 /**
- * Feste, gemischte Reihenfolge über 10 Tage. Weil es eine Permutation ist,
- * unterscheiden sich zwei aufeinanderfolgende Tage garantiert, und jeder Spruch
- * kommt alle 10 Tage einmal dran. Kein Zufall → kein Wechsel beim Reload.
+ * Jeden Tag 7 Plätze weiter. 7 hat mit keiner der beiden Listenlängen (25 und 15) einen gemeinsamen Teiler: So kommt jeder
+ * Spruch einmal dran, bevor es von vorn losgeht, und zwei Tage hintereinander sind nie gleich. Kein Zufall → kein Wechsel
+ * beim Neuladen.
  */
-const DAY_ORDER = [3, 7, 0, 5, 9, 1, 6, 2, 8, 4];
+const DAY_STEP = 7;
 
 /** Tage seit 1970-01-01, bezogen auf das lokale Kalenderdatum (nicht UTC). */
 function localDayNumber(date: Date): number {
   return Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000);
 }
 
-export function dailyQuoteIndex(date: Date = new Date()): number {
-  const day = localDayNumber(date);
-  return DAY_ORDER[((day % DAY_ORDER.length) + DAY_ORDER.length) % DAY_ORDER.length];
-}
-
-export function getDailyQuote(date: Date = new Date()): readonly string[] {
-  return DAILY_QUOTES[dailyQuoteIndex(date)];
+export function getDailyQuote(language: Language, date: Date = new Date()): readonly string[] {
+  const quotes = DAILY_QUOTES[language];
+  return quotes[(localDayNumber(date) * DAY_STEP) % quotes.length];
 }

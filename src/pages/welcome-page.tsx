@@ -1,4 +1,4 @@
-import { ArrowRight, Download, HardDrive, Lightbulb, Smartphone } from "lucide-react";
+import { ArrowRight, ChevronDown, Download, HardDrive, Smartphone } from "lucide-react";
 import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 
@@ -10,8 +10,13 @@ import { Card, SectionTitle } from "@/components/ui/card";
 import { useBackupExport } from "@/hooks/use-backup";
 import { markWelcomeSeen } from "@/lib/welcome";
 
-const STEPS = ["step1", "step2", "step3", "step4"] as const;
-const TIPS = ["tip1", "tip2", "tip3"] as const;
+const STEPS = ["step1", "step2", "step3", "step4", "step5"] as const;
+/** Fragen zum Aufklappen, damit die Seite kurz bleibt */
+const FAQ = [
+  { title: "welcome.faqTraining", items: ["reopen", "otherDay", "heavier", "videos", "own"] },
+  { title: "welcome.faqFood", items: ["again", "goal", "water", "ai"] },
+  { title: "welcome.faqApp", items: ["move", "offline", "privacy", "update", "sound"] },
+] as const;
 
 /** „Neu hier?“ – kurze Erklärung, wichtigster Punkt: Daten liegen nur auf dem Gerät → Backup. */
 export function WelcomePage() {
@@ -76,17 +81,22 @@ export function WelcomePage() {
         </Card>
       </section>
 
-      <section className="mb-6" aria-labelledby="welcome-tips">
-        <SectionTitle id="welcome-tips">{t("welcome.tipsTitle")}</SectionTitle>
-        <Card className="space-y-3 p-4">
-          {TIPS.map((tip) => (
-            <p key={tip} className="flex gap-3 text-sm leading-relaxed text-muted">
-              <Lightbulb size={16} className="mt-0.5 shrink-0 text-accent" aria-hidden />
-              <span>{t(`welcome.${tip}`)}</span>
-            </p>
-          ))}
-        </Card>
-      </section>
+      {FAQ.map(({ title, items }) => (
+        <section key={title} className="mb-6" aria-labelledby={title}>
+          <SectionTitle id={title}>{t(title)}</SectionTitle>
+          <Card className="divide-y divide-line">
+            {items.map((item) => (
+              <details key={item} className="group">
+                <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-4 py-3 text-[15px] font-bold [&::-webkit-details-marker]:hidden">
+                  <span className="min-w-0 flex-1">{t(`welcome.faq.${item}.q`)}</span>
+                  <ChevronDown size={18} className="shrink-0 text-subtle transition-transform group-open:rotate-180" aria-hidden />
+                </summary>
+                <p className="px-4 pb-4 text-sm leading-relaxed text-muted">{t(`welcome.faq.${item}.a`)}</p>
+              </details>
+            ))}
+          </Card>
+        </section>
+      ))}
 
       <Button className="w-full" onClick={() => navigate("/training")}>
         {t("welcome.go")} <ArrowRight size={18} aria-hidden />

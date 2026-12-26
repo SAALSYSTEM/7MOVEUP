@@ -41,7 +41,7 @@ export function HomePage() {
   const [doneSession, setDoneSession] = useState<WorkoutSession | null>(null);
   const locale = dateLocale(language);
   const today = useToday();
-  const quote = getDailyQuote(today);
+  const quote = getDailyQuote(language, today);
   const body = useBodyData();
   const backup = useBackupStatus();
   const { exportBackup, busy: backupBusy } = useBackupExport();
