@@ -57,6 +57,12 @@ describe("Zugang", () => {
     expect(google).not.toHaveBeenCalled();
   });
 
+  it("kommt mit einem Leerzeichen oder Zeilenumbruch am Schlüssel zurecht", async () => {
+    expect((await call({ text: "Skyr" }, { settings: env({ GEMINI_API_KEY: " google-geheim\n" }) })).status).toBe(200);
+    expect(google.mock.calls[0][1].headers["x-goog-api-key"]).toBe("google-geheim");
+    expect((await call({ text: "Skyr" }, { settings: env({ GEMINI_API_KEY: " \n" }) })).body).toEqual({ error: "off" });
+  });
+
   it("lehnt falsche, leere und halbe Codes ab, ohne Google zu fragen", async () => {
     for (const code of ["falsch-falsch-falsch", "", CODE.slice(0, -1), `${CODE}x`]) expect((await call({ text: "Skyr" }, { code })).body).toEqual({ error: "code" });
     expect(google).not.toHaveBeenCalled();
@@ -144,6 +150,12 @@ describe("Fehler von Google", () => {
     expect((await call({ text: "Skyr" })).body).toEqual({ error });
     // nichts berechnet, also auch nichts gezählt
     expect(stored.size).toBe(0);
+  });
+
+  it("schreibt den Schlüssel nie ins Protokoll, auch wenn Google ihn nennt", async () => {
+    respond({ error: { status: "PERMISSION_DENIED", message: "Consumer 'api_key:google-geheim' has been suspended." } }, 403);
+    expect((await call({ text: "Skyr" })).body).toEqual({ error: "key" });
+    expect(console.error).toHaveBeenCalledWith("Google 403 PERMISSION_DENIED: Consumer 'api_key:***' has been suspended.");
   });
 
   it("kein Internet oder Zeitüberschreitung", async () => {

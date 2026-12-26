@@ -71,9 +71,10 @@ type RawAnswer = {
   error?: { status?: string; message?: string };
 };
 
-/** Fehler von Google übersetzen. Ins Protokoll kommen nur Status und Meldung, nie Text oder Foto. */
-function failureOf(status: number, { error }: RawAnswer): EstimateFailure {
-  const message = error?.message ?? "";
+/** Fehler von Google übersetzen. Ins Protokoll kommen nur Status und Meldung, nie Text, Foto oder Schlüssel. */
+function failureOf(status: number, { error }: RawAnswer, key: string): EstimateFailure {
+  // einen gesperrten Schlüssel nennt Google in der Meldung im Klartext
+  const message = (error?.message ?? "").replaceAll(key, "***");
   console.error(`Google ${status} ${error?.status ?? ""}: ${message.slice(0, 200)}`);
   if (status === 402 || (status === 429 && /credit|prepa|billing|balance/i.test(message))) return "credit";
   if (status === 401 || status === 403 || (status === 400 && /api key/i.test(message))) return "key";
@@ -109,7 +110,7 @@ export async function askGoogle({ text, photo, language }: EstimateInput, key: s
     console.error(`Google nicht erreichbar: ${error instanceof Error ? error.name : "?"}`);
     return { result: "busy" };
   }
-  if (!response.ok) return { result: failureOf(response.status, raw) };
+  if (!response.ok) return { result: failureOf(response.status, raw, key) };
 
   const usage = raw.usageMetadata;
   const tokens = { in: usage?.promptTokenCount ?? 0, out: (usage?.candidatesTokenCount ?? 0) + (usage?.thoughtsTokenCount ?? 0) };

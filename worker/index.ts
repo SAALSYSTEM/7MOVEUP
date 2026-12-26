@@ -70,7 +70,9 @@ async function answerSample(request: Request, code: string): Promise<Response> {
 
 async function estimate(request: Request, env: Env, ctx: Context): Promise<Response> {
   const codes = readCodes(env.KI_CODES);
-  const { GEMINI_API_KEY: key, USAGE: usage } = env;
+  // beim Einfügen am Handy rutscht leicht ein Leerzeichen oder Zeilenumbruch mit
+  const key = env.GEMINI_API_KEY?.trim();
+  const usage = env.USAGE;
   if (!key && env.KI_TEST) return answerSample(request, env.KI_TEST);
   if (!key || codes.length === 0 || !usage) return failure("off");
   const name = await nameOf(request, codes);
