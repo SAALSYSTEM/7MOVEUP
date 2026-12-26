@@ -14,11 +14,13 @@ export const ESTIMATE_LIMITS = { text: 1000, photo: 1_500_000 };
 
 /**
  * off = nicht eingerichtet · code = Freischaltcode falsch · limit = Tagesgrenze erreicht · credit = Guthaben bei Google
- * leer · key = Google lehnt den Schlüssel ab · no_food = kein Essen erkannt · busy = Google antwortet nicht brauchbar ·
+ * leer oder Bezahlung nicht eingerichtet · key = Google lehnt den Schlüssel ab · no_food = kein Essen erkannt ·
+ * busy = Google gerade nicht erreichbar · rejected = Google lehnt die Anfrage selbst ab · unclear = Antwort nicht brauchbar ·
  * invalid = Anfrage leer oder zu groß
  */
-export type EstimateFailure = "off" | "code" | "limit" | "credit" | "key" | "no_food" | "busy" | "invalid";
-export type EstimateAnswer = { estimate: Estimate; left: number } | { error: EstimateFailure };
+export type EstimateFailure = "off" | "code" | "limit" | "credit" | "key" | "no_food" | "busy" | "rejected" | "unclear" | "invalid";
+/** `detail` = genaue Meldung von Google, damit sich ein Fehler ohne Blick ins Protokoll klären lässt */
+export type EstimateAnswer = { estimate: Estimate; left: number } | { error: EstimateFailure; detail?: string };
 export type EstimateStatus = { left: number; limit: number } | { error: EstimateFailure };
 
 const MAX_INGREDIENTS = 20;

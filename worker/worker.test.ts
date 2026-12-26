@@ -102,6 +102,20 @@ describe("Schätzen", () => {
     expect(sent.generationConfig.thinkingConfig.thinkingLevel).toBe("LOW");
   });
 
+  it("schickt ein Schema ohne Grenzen, sonst lehnt Google jede Anfrage ab, und alle Felder als Pflicht", async () => {
+    await call({ text: "Skyr" });
+    const { responseJsonSchema: schema } = JSON.parse(google.mock.calls[0][1].body).generationConfig;
+    expect(JSON.stringify(schema)).not.toMatch(/"(min|max|exclusive|multipleOf|pattern|format|enum)\w*":/);
+    const { properties, required } = schema.properties.ingredients.items;
+    expect(required).toEqual(Object.keys(properties));
+    expect(properties.salt_per_100g.type).toEqual(["number", "null"]);
+  });
+
+  it("lässt Unbekanntes (null) leer", async () => {
+    respond(answer({ name: "Suppe", ingredients: [{ name: "Suppe", grams: 300, kcal_per_100g: 40, protein_per_100g: 2, carbs_per_100g: 5, fat_per_100g: 1.3, sugar_per_100g: null, saturated_per_100g: null, fiber_per_100g: null, salt_per_100g: null, alcohol_per_100g: null }] }));
+    expect((await call({ text: "Suppe" })).body.estimate.ingredients).toEqual([{ name: "Suppe", grams: 300, per100: { kcal: 40, protein: 2, carbs: 5, fat: 1.3 } }]);
+  });
+
   it("speichert nur den Verbrauch, nie Text, Foto oder Ergebnis", async () => {
     await call({ text: "geheimes Essen", photo: PHOTO });
     const [[key, value]] = [...stored];
@@ -125,7 +139,7 @@ describe("Schätzen", () => {
 
   it("schätzt nicht, wenn der Zähler nicht erreichbar ist", async () => {
     const list = async () => Promise.reject(new Error("KV weg"));
-    expect((await call({ text: "Skyr" }, { settings: env({ USAGE: { list, put: async () => undefined } }) })).body).toEqual({ error: "busy" });
+    expect((await call({ text: "Skyr" }, { settings: env({ USAGE: { list, put: async () => undefined } }) })).body).toEqual({ error: "busy", detail: "Zähler bei Cloudflare nicht erreichbar" });
     expect(google).not.toHaveBeenCalled();
   });
 
@@ -141,32 +155,37 @@ describe("Fehler von Google", () => {
   it.each([
     ["Guthaben leer", 402, { error: { status: "PAYMENT_REQUIRED", message: "Prepayment credits depleted" } }, "credit"],
     ["Guthaben leer (429)", 429, { error: { status: "RESOURCE_EXHAUSTED", message: "Your prepayment credits are depleted" } }, "credit"],
+    ["Bezahlung nicht eingerichtet", 403, { error: { status: "PERMISSION_DENIED", message: "The Gemini API free tier is not available for this project. Please set up billing." } }, "credit"],
     ["zu viele Anfragen", 429, { error: { status: "RESOURCE_EXHAUSTED", message: "Quota exceeded" } }, "busy"],
     ["Schlüssel falsch", 400, { error: { status: "INVALID_ARGUMENT", message: "API key not valid" } }, "key"],
     ["Schlüssel gesperrt", 403, { error: { status: "PERMISSION_DENIED", message: "…" } }, "key"],
     ["überlastet", 503, { error: { status: "UNAVAILABLE", message: "overloaded" } }, "busy"],
+    ["Schema abgelehnt", 400, { error: { status: "INVALID_ARGUMENT", message: "The specified schema produces a constraint that has too many states for serving." } }, "rejected"],
+    ["Standort abgelehnt", 400, { error: { status: "FAILED_PRECONDITION", message: "User location is not supported for the API use." } }, "rejected"],
   ])("%s", async (_, status, body, error) => {
     respond(body, status);
-    expect((await call({ text: "Skyr" })).body).toEqual({ error });
+    const { message, status: name } = body.error;
+    expect((await call({ text: "Skyr" })).body).toEqual({ error, detail: `${status} ${name}: ${message}` });
     // nichts berechnet, also auch nichts gezählt
     expect(stored.size).toBe(0);
   });
 
-  it("schreibt den Schlüssel nie ins Protokoll, auch wenn Google ihn nennt", async () => {
+  it("nennt den Schlüssel weder im Protokoll noch in der Meldung, auch wenn Google es tut", async () => {
     respond({ error: { status: "PERMISSION_DENIED", message: "Consumer 'api_key:google-geheim' has been suspended." } }, 403);
-    expect((await call({ text: "Skyr" })).body).toEqual({ error: "key" });
-    expect(console.error).toHaveBeenCalledWith("Google 403 PERMISSION_DENIED: Consumer 'api_key:***' has been suspended.");
+    const detail = "403 PERMISSION_DENIED: Consumer 'api_key:***' has been suspended.";
+    expect((await call({ text: "Skyr" })).body).toEqual({ error: "key", detail });
+    expect(console.error).toHaveBeenCalledWith(`Google ${detail}`);
   });
 
   it("kein Internet oder Zeitüberschreitung", async () => {
     google.mockRejectedValue(new DOMException("timeout", "TimeoutError"));
-    expect((await call({ text: "Skyr" })).body).toEqual({ error: "busy" });
+    expect((await call({ text: "Skyr" })).body).toEqual({ error: "busy", detail: "Keine Antwort von Google (TimeoutError)" });
   });
 
   it("unbrauchbare Antworten zählen mit, denn sie haben etwas gekostet", async () => {
     for (const body of ["kein JSON", '{"name":"x"', { name: "x", ingredients: [{ name: "y" }] }]) {
       respond(answer(body));
-      expect((await call({ text: "Skyr" })).body).toEqual({ error: "busy" });
+      expect((await call({ text: "Skyr" })).body).toMatchObject({ error: "unclear", detail: expect.stringMatching(/^STOP, \d+ Zeichen$/) });
     }
     expect(stored.size).toBe(3);
   });

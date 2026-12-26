@@ -43,7 +43,8 @@ export function useAiCode(): string | undefined {
 }
 
 export type EstimateError = EstimateFailure | "offline";
-type Answer<T> = Exclude<T, { error: EstimateFailure }> | { error: EstimateError };
+export type EstimateProblem = { error: EstimateError; detail?: string };
+type Answer<T> = Exclude<T, { error: EstimateFailure }> | EstimateProblem;
 
 async function ask<T>(code: string, init?: RequestInit): Promise<Answer<T>> {
   if (!navigator.onLine) return { error: "offline" };

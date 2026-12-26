@@ -27,7 +27,7 @@ type Context = { waitUntil(promise: Promise<unknown>): void };
 type Usage = { model: string; in: number; out: number; ok: boolean };
 
 const KEEP_USAGE_SEC = 400 * 24 * 60 * 60;
-const HTTP_STATUS: Record<EstimateFailure, number> = { invalid: 400, code: 401, credit: 402, no_food: 422, limit: 429, key: 502, busy: 502, off: 503 };
+const HTTP_STATUS: Record<EstimateFailure, number> = { invalid: 400, code: 401, credit: 402, no_food: 422, limit: 429, key: 502, busy: 502, rejected: 502, unclear: 502, off: 503 };
 
 function json(body: EstimateAnswer | EstimateStatus, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -35,7 +35,7 @@ function json(body: EstimateAnswer | EstimateStatus, status = 200): Response {
     headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" },
   });
 }
-const failure = (error: EstimateFailure) => json({ error }, HTTP_STATUS[error]);
+const failure = (error: EstimateFailure, detail?: string) => json({ error, ...(detail ? { detail } : {}) }, HTTP_STATUS[error]);
 
 /** Tag in Deutschland – um Mitternacht beginnt die Tagesgrenze neu */
 const today = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" }).format(new Date());
@@ -89,11 +89,11 @@ async function estimate(request: Request, env: Env, ctx: Context): Promise<Respo
   const save = (tokens: Tokens, ok: boolean) =>
     usage.put(`${prefix}${new Date().toISOString()}-${crypto.randomUUID().slice(0, 8)}`, "", { metadata: { model: MODEL, ...tokens, ok }, expirationTtl: KEEP_USAGE_SEC });
   const work = (async () => {
-    const { result, tokens } = await askGoogle(input, key);
+    const { result, tokens, detail } = await askGoogle(input, key);
     const ok = typeof result === "object";
     // zählt nur, was Google auch berechnet
     if (tokens) await save(tokens, ok);
-    return ok ? json({ estimate: result, left: left - 1 }) : failure(result);
+    return ok ? json({ estimate: result, left: left - 1 }) : failure(result, detail);
   })();
   // läuft auch dann zu Ende, wenn die App inzwischen geschlossen wurde – sonst fehlte der Verbrauch
   ctx.waitUntil(work.catch(() => undefined));
@@ -113,7 +113,7 @@ export default {
     } catch (error) {
       // z. B. Zähler nicht erreichbar: lieber keine Schätzung als eine ungezählte
       console.error(error instanceof Error ? error.message : "Unbekannter Fehler");
-      return failure("busy");
+      return failure("busy", "Zähler bei Cloudflare nicht erreichbar");
     }
   },
 };

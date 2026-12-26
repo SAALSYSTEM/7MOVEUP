@@ -16,7 +16,7 @@ import { useOnce } from "@/hooks/use-once";
 import { createId } from "@/lib/id";
 import { shrinkPhoto } from "@/lib/photo";
 import { dismissKeyboard } from "@/lib/viewport";
-import { requestEstimate, useAiCode, type EstimateError } from "@/services/estimate";
+import { requestEstimate, useAiCode, type EstimateProblem } from "@/services/estimate";
 
 import { AddFoodSheet } from "./add-food-sheet";
 import { AmountSheet } from "./amount-sheet";
@@ -56,7 +56,7 @@ export function EstimateSheet({ open, onClose, initialText, submitLabel, onAdd }
   const [photo, setPhoto] = useState<string>();
   const [photoFailed, setPhotoFailed] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<EstimateError>();
+  const [problem, setProblem] = useState<EstimateProblem>();
   const [result, setResult] = useState<{ name: string; ingredients: RecipeIngredient[] }>();
   const [share, setShare] = useState<Share>("all");
   const [asRecipe, setAsRecipe] = useState(false);
@@ -72,7 +72,7 @@ export function EstimateSheet({ open, onClose, initialText, submitLabel, onAdd }
       setPhoto(undefined);
       setPhotoFailed(false);
       setBusy(false);
-      setError(undefined);
+      setProblem(undefined);
       setResult(undefined);
       setShare("all");
       setAsRecipe(false);
@@ -90,7 +90,7 @@ export function EstimateSheet({ open, onClose, initialText, submitLabel, onAdd }
     // damit dasselbe Bild noch einmal gewählt werden kann
     if (fileInput.current) fileInput.current.value = "";
     if (!file) return;
-    setError(undefined);
+    setProblem(undefined);
     setPhotoFailed(false);
     try {
       setPhoto(await shrinkPhoto(file));
@@ -105,12 +105,12 @@ export function EstimateSheet({ open, onClose, initialText, submitLabel, onAdd }
     run.current += 1;
     const current = run.current;
     setBusy(true);
-    setError(undefined);
+    setProblem(undefined);
     const answer = await requestEstimate(code, { text: text.trim(), photo: photo?.slice(JPEG_PREFIX.length), language });
     if (run.current !== current) return;
     setBusy(false);
     if ("error" in answer) {
-      setError(answer.error);
+      setProblem(answer);
       return;
     }
     reset();
@@ -185,7 +185,8 @@ export function EstimateSheet({ open, onClose, initialText, submitLabel, onAdd }
                 {busy ? <LoaderCircle size={19} className="animate-spin" aria-hidden /> : <Sparkles size={19} aria-hidden />}
                 {t(busy ? "ai.busy" : "ai.submit")}
               </Button>
-              <FieldError>{error && t(`ai.error.${error}`)}</FieldError>
+              <FieldError>{problem && t(`ai.error.${problem.error}`)}</FieldError>
+              {problem?.detail && <p className="mt-1 text-xs leading-relaxed break-words text-subtle">{t("ai.detail", { detail: problem.detail })}</p>}
               <p className="mt-3 text-xs leading-relaxed text-subtle">{t("ai.privacy")}</p>
             </div>
           </div>
