@@ -2,7 +2,7 @@
 
 Alle nennenswerten Änderungen an 7MOVEUP. Neueste oben.
 
-## Unveröffentlicht
+## 1.12.0 – 2026-12-26
 
 - **Mit KI schätzen:** Nährwerte aus einer Beschreibung, einem Foto oder beidem, zum Beispiel im Restaurant. Der Knopf steht beim Eintragen ganz unten unter „Nicht dabei?“. Das Ergebnis sind Zutaten mit Gramm: antippen, ändern, entfernen oder ergänzen, die Summe rechnet die App sofort neu. ½, ¾ oder alles gegessen, auf Wunsch als Rezept speichern. Einträge bleiben als „KI-Schätzung“ erkennbar.
 - **Freischaltcode:** Ohne Code (Mehr → KI-Schätzung) ist die Funktion unsichtbar und der Server lehnt ab. 20 Schätzungen pro Code und Tag. Der Code steht nicht im Backup.

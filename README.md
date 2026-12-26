@@ -100,6 +100,7 @@ Unbekannte Barcodes schlägt die App bei [Open Food Facts](https://world.openfoo
 
 - Konfiguration: [`wrangler.jsonc`](wrangler.jsonc) – `wrangler deploy` baut selbst (`npm run build`) und lädt `dist/` hoch.
 - SPA-Routing: `not_found_handling: "single-page-application"` → Direktaufrufe wie `/training` liefern die App.
+- „Mit KI schätzen“: kleiner Serverteil in `worker/`, nur für `/api/`. Eingeschaltet wird er mit zwei Secrets, siehe [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md#serverteil-für-die-ki-schätzung).
 - Node-Version für den Cloudflare-Build: `.node-version` (22).
 - Lokal mit der Cloudflare-Laufzeit testen: `npx wrangler dev`.
 - Feature-Branches: Cloudflare baut sie als Preview-Version (eigene `*.workers.dev`-Adresse), die Produktion bleibt unberührt. Die Preview hat einen eigenen lokalen Speicher – Daten per Backup-Datei mitnehmen.
@@ -115,5 +116,5 @@ Die GitHub-Pages-Vorschau (`.github/workflows/deploy-pages.yml`) baut mit `BASE_
 
 ## Status
 
-- Veröffentlicht: 1.11.3 (Cloudflare Workers, `main`) – Beendetes Training wieder öffnen oder löschen, siehe `CHANGELOG.md`.
+- Veröffentlicht: 1.12.0 (Cloudflare Workers, `main`) – Mit KI schätzen, siehe `CHANGELOG.md`.
 - Supabase ist bewusst nicht angebunden; die Repository-Schicht ist dafür vorbereitet.
