@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isResumableSession, restoreTimers } from "./active-session";
+import { canReopen, isResumableSession, nothingDone, reopenedSession, restoreTimers } from "./active-session";
 import type { SessionExercise, WorkoutSession } from "./types";
 
 const NOW = new Date("2026-10-05T08:00:00+02:00").getTime();
@@ -34,6 +34,51 @@ describe("Offenes Training nach Neustart", () => {
     expect(isResumableSession(session({ completedAt: iso(-60_000) }), new Date(NOW))).toBe(false);
     expect(isResumableSession(session({ startedAt: iso(-7 * 3600_000) }), new Date(NOW))).toBe(false);
     expect(isResumableSession(undefined, new Date(NOW))).toBe(false);
+  });
+});
+
+describe("Beendetes Training wieder öffnen", () => {
+  const finished = session({ startedAt: iso(-3 * 3600_000), completedAt: iso(-2 * 3600_000), durationSec: 25 * 60 });
+
+  it("alle Eingaben bleiben, die Laufzeit macht bei der gespeicherten Dauer weiter", () => {
+    const watts = { ...cardio, sets: [{ ...cardio.sets[0], watts: 120 }] };
+    const open = reopenedSession({ ...finished, exercises: [watts] }, new Date(NOW));
+    expect(open.completedAt).toBeUndefined();
+    expect(open.durationSec).toBeUndefined();
+    expect(open.startedAt).toBe(iso(-25 * 60_000));
+    expect(open.exercises).toEqual([watts]);
+    expect(open.date).toBe(finished.date);
+    // nach einem Neustart der App geht es direkt dorthin zurück
+    expect(isResumableSession(open, new Date(NOW))).toBe(true);
+  });
+
+  it("nur an dem Tag, an dem es beendet wurde", () => {
+    const justNow = { ...finished, completedAt: iso(0) };
+    expect(canReopen(justNow, new Date(NOW))).toBe(true);
+    expect(canReopen(justNow, new Date(NOW + 24 * 3600_000))).toBe(false);
+    expect(canReopen(session(), new Date(NOW))).toBe(false);
+    // für einen früheren Tag nachgetragen, aber heute beendet
+    expect(canReopen({ ...justNow, date: "2026-10-01" }, new Date(NOW))).toBe(true);
+  });
+});
+
+describe("Noch nichts abgehakt", () => {
+  const plank: SessionExercise = {
+    id: "e-plank",
+    exerciseId: "side-plank",
+    name: { de: "Seitstütz", en: "Side plank" },
+    trackingType: "duration",
+    target: { sets: 1, durationSec: 30, perSide: true },
+    sets: [
+      { durationSec: 30, done: false, side: "left" },
+      { durationSec: 30, done: false, side: "right" },
+    ],
+  };
+
+  it("gilt, bis der erste Satz, das Cardio oder eine einzelne Seite erledigt ist", () => {
+    expect(nothingDone(session({ exercises: [cardio, plank] }))).toBe(true);
+    expect(nothingDone(session({ exercises: [{ ...cardio, sets: [{ ...cardio.sets[0], done: true }] }, plank] }))).toBe(false);
+    expect(nothingDone(session({ exercises: [cardio, { ...plank, sets: [{ ...plank.sets[0], done: true }, plank.sets[1]] }] }))).toBe(false);
   });
 });
 

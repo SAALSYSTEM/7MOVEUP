@@ -2,6 +2,14 @@
 
 Alle nennenswerten Änderungen an 7MOVEUP. Neueste oben.
 
+## Unveröffentlicht
+
+- **Versehentlich beendet:** Direkt nach dem Abschließen steht oben „Rückgängig“. Später geht es über Heute (das erledigte Training antippen) oder den Kalender (Pfeil): „Wieder öffnen“ am selben Tag. Alle Eingaben bleiben, die Laufzeit macht dort weiter, wo sie war.
+- **Training löschen:** an derselben Stelle, auch an früheren Tagen, mit Rückfrage. Ein leeres Training erkennt man an „nichts abgehakt“.
+- **Nachfrage:** Ist noch nichts abgehakt, fragt „Training beenden“ nach, statt ein leeres Training zu speichern. „Weiter trainieren“ ist der große Knopf.
+- **Doppelt getippt:** Ein schneller zweiter Tipp löst in einem Fenster nichts mehr aus, solange es noch hereingleitet. Bisher konnte „Training beenden“ so in einem Zug auch abschließen. Das gilt für alle Fenster, auch beim Löschen.
+- Keine Änderung an Datenbank, Backup-Format oder vorhandenen Daten.
+
 ## 1.11.2 – 2026-12-25
 
 - **Stückgewicht bleibt richtig:** Einen alten Eintrag zu korrigieren oder ein Löschen rückgängig zu machen, ändert das heutige Stückgewicht nicht mehr. Ein Stückgewicht, das nur im Rezept eingestellt wurde, bleibt stehen, auch wenn das Lebensmittel umbenannt oder geändert wird.

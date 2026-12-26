@@ -12,13 +12,14 @@ import { MotivationLoop } from "@/components/home/motivation-loop";
 import { AppHeader } from "@/components/layout/app-header";
 import { Page } from "@/components/layout/page";
 import { UpdateNotice } from "@/components/layout/update-notice";
+import { SessionSheet } from "@/components/training/session-sheet";
 import { Card, SectionTitle } from "@/components/ui/card";
 import { planRepository, workoutRepository } from "@/data";
 import { measureCardsForDate, plannedPerDay, planWeekdays } from "@/domain/measure-plans";
 import { getDailyQuote } from "@/domain/motivation";
 import { countImprovements } from "@/domain/progression";
 import { nextEvent, openPlansToday, plansForDate, sessionsForDate, sessionsThisWeek, todayProgress, weekSummary } from "@/domain/schedule";
-import type { MeasurePlan } from "@/domain/types";
+import type { MeasurePlan, WorkoutSession } from "@/domain/types";
 import { useBackupExport, useBackupStatus } from "@/hooks/use-backup";
 import { useBodyData } from "@/hooks/use-body-data";
 import { useData } from "@/hooks/use-data";
@@ -36,6 +37,8 @@ export function HomePage() {
   const { t, language } = useApp();
   const navigate = useNavigate();
   const [captureOpen, setCaptureOpen] = useState(false);
+  /** erledigtes Training antippen: wieder öffnen oder löschen */
+  const [doneSession, setDoneSession] = useState<WorkoutSession | null>(null);
   const locale = dateLocale(language);
   const today = useToday();
   const quote = getDailyQuote(today);
@@ -141,14 +144,15 @@ export function HomePage() {
           {hasTodayItems ? (
             <ul className="space-y-2">
               {plannedToday.map((plan) => {
-                const isDone = doneToday.some((s) => s.planId === plan.id);
+                const session = doneToday.filter((s) => s.planId === plan.id).at(-1);
+                const isDone = session !== undefined;
                 const isRunning = !isDone && active?.planId === plan.id;
                 return (
                   <li key={plan.id}>
                     <button
                       type="button"
-                      disabled={isDone || starting}
-                      onClick={() => void startPlan(plan)}
+                      disabled={starting}
+                      onClick={() => (session ? setDoneSession(session) : void startPlan(plan))}
                       className="flex min-h-12 w-full items-center justify-between gap-3 rounded-2xl bg-elevated px-4 py-3 text-left disabled:cursor-default"
                     >
                       <span className="min-w-0">
@@ -232,6 +236,7 @@ export function HomePage() {
       {backup.reminder && <BackupLine reminder={backup.reminder} onBackup={() => void exportBackup()} busy={backupBusy} />}
 
       <MeasurementSheet open={captureOpen} plan={capturePlan} onClose={() => setCaptureOpen(false)} />
+      <SessionSheet session={doneSession} onClose={() => setDoneSession(null)} />
     </Page>
   );
 }

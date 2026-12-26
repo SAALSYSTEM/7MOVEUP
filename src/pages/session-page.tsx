@@ -19,10 +19,11 @@ import { exerciseRepository, planRepository, workoutRepository } from "@/data";
 import type { Exercise, ExerciseNote, PerformanceSnapshot, SessionExercise, SessionTimers, WorkoutSession } from "@/domain/types";
 import { localized } from "@/i18n";
 import { useWakeLock } from "@/hooks/use-countdown";
+import { useReopenSession } from "@/hooks/use-reopen-session";
 import { formatDuration } from "@/lib/dates";
 import { dismissKeyboard } from "@/lib/viewport";
 import { tick, unlockAudio } from "@/services/feedback";
-import { restoreTimers, type TimerResume } from "@/domain/active-session";
+import { nothingDone, restoreTimers, type TimerResume } from "@/domain/active-session";
 import { REQUIRED_SESSIONS } from "@/domain/progression";
 import { markSidesDone, openRows, type SideResult } from "@/domain/side-sequence";
 import { countSets, isPairDone, partnerIndex, usesSides } from "@/domain/sides";
@@ -51,6 +52,7 @@ export function SessionPage() {
   const { t, language } = useApp();
   const navigate = useNavigate();
   const toast = useToast();
+  const reopen = useReopenSession();
 
   const [session, setSession] = useState<WorkoutSession | null>(null);
   const [context, setContext] = useState<Loaded | null>(null);
@@ -192,6 +194,8 @@ export function SessionPage() {
   }
   if (!session || !context) return <Page withNav={false} />;
 
+  /** noch gar nichts abgehakt – dann fragt „Training beenden“ nach */
+  const empty = nothingDone(session);
   const timerEntry = timerTarget ? session.exercises[timerTarget.exerciseIndex] : undefined;
   const timerSet = timerEntry && timerTarget ? timerEntry.sets[timerTarget.setIndex] : undefined;
   const timerDurationSec = timerSet?.durationSec ?? timerEntry?.target.durationSec ?? 30;
@@ -320,7 +324,8 @@ export function SessionPage() {
     await saveQueue.current;
     await finishSession(sessionRef.current ?? session, (durationMin ?? Math.round(elapsed / 60)) * 60);
     setFinishOpen(false);
-    toast(t("session.finished"));
+    // versehentlich abgeschlossen? Später geht es über Heute oder den Kalender
+    toast(t("session.finished"), { label: t("common.undo"), onClick: () => void reopen(session.id) });
     leave("/", { replace: true });
   };
 
@@ -496,15 +501,25 @@ export function SessionPage() {
       <Sheet
         open={finishOpen}
         onClose={() => setFinishOpen(false)}
-        title={t("session.finishTitle")}
-        description={t("session.finishSets", { done: totals.done, total: totals.total })}
+        title={empty ? t("session.nothingDone") : t("session.finishTitle")}
+        description={empty ? t("session.nothingDoneText") : t("session.finishSets", { done: totals.done, total: totals.total })}
         footer={
-          <div className="grid grid-cols-2 gap-2">
-            <Button variant="secondary" onClick={() => setFinishOpen(false)}>
-              {t("common.cancel")}
-            </Button>
-            <Button onClick={() => void confirmFinish()}>{t("session.saveFinish")}</Button>
-          </div>
+          empty ? (
+            // Weitermachen steht unten, wo eben noch „Training beenden“ war: doppelt getippt beendet nichts
+            <div className="grid gap-2">
+              <Button variant="secondary" onClick={() => void confirmFinish()}>
+                {t("session.finishAnyway")}
+              </Button>
+              <Button onClick={() => setFinishOpen(false)}>{t("session.keepTraining")}</Button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-2">
+              <Button variant="secondary" onClick={() => setFinishOpen(false)}>
+                {t("common.cancel")}
+              </Button>
+              <Button onClick={() => void confirmFinish()}>{t("session.saveFinish")}</Button>
+            </div>
+          )
         }
       >
         <NumberField label={t("session.durationLabel")} value={durationMin} min={1} max={600} onChange={setDurationMin} className="max-w-[200px]" />

@@ -1,5 +1,6 @@
 import { buildSequence, markSidesDone, sideResults } from "@/domain/side-sequence";
 import type { SessionExercise, SessionTimers, SetTimerState, WorkoutSession } from "@/domain/types";
+import { localDateKey } from "@/lib/dates";
 
 /** Ein offenes Training gilt beim App-Start als „läuft noch“, wenn es vor höchstens so vielen Stunden begann. */
 export const RESUME_WITHIN_HOURS = 6;
@@ -11,6 +12,29 @@ export function isResumableSession(session: WorkoutSession | undefined, now: Dat
   if (!Number.isFinite(started)) return false;
   const age = now.getTime() - started;
   return age >= 0 && age <= RESUME_WITHIN_HOURS * 60 * 60 * 1000;
+}
+
+/** Ist im Training noch gar nichts abgehakt, auch keine einzelne Seite? */
+export function nothingDone(session: WorkoutSession): boolean {
+  return session.exercises.every((entry) => entry.sets.every((set) => !set.done));
+}
+
+/** Wieder öffnen geht nur an dem Tag, an dem das Training beendet wurde – später wäre es ein anderes Training. */
+export function canReopen(session: WorkoutSession, today: Date): boolean {
+  return session.completedAt !== undefined && localDateKey(new Date(session.completedAt)) === localDateKey(today);
+}
+
+/**
+ * Beendetes Training wieder öffnen: Alle Eingaben bleiben. Die Laufzeit macht dort weiter, wo sie beim Abschließen
+ * stand; die Zeit dazwischen zählt nicht mit.
+ */
+export function reopenedSession(session: WorkoutSession, now: Date): WorkoutSession {
+  return {
+    ...session,
+    startedAt: new Date(now.getTime() - (session.durationSec ?? 0) * 1000).toISOString(),
+    completedAt: undefined,
+    durationSec: undefined,
+  };
 }
 
 export type TimerResume = { status: "running"; endAt: number } | { status: "paused"; remainingMs: number };

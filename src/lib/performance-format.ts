@@ -1,4 +1,6 @@
-import type { Exercise, Language, SetLog, TrackingType } from "@/domain/types";
+import { nothingDone } from "@/domain/active-session";
+import { countSets } from "@/domain/sides";
+import type { Exercise, Language, SetLog, TrackingType, WorkoutSession } from "@/domain/types";
 import type { Translate } from "@/i18n";
 
 import { formatKg, weightUnitLabel } from "./exercise-format";
@@ -13,6 +15,16 @@ function durationText(sec: number | undefined, t: Translate) {
     return rest ? `${min}:${String(rest).padStart(2, "0")} ${t("common.min")}` : `${min} ${t("common.min")}`;
   }
   return `${sec} ${t("common.sec")}`;
+}
+
+/** Kurzzeile zu einem beendeten Training, z. B. „45 Min · 12 Sätze“ oder „1 Min · nichts abgehakt“ */
+export function sessionSummary(session: WorkoutSession, t: Translate): string {
+  const parts: string[] = [];
+  if (session.durationSec) parts.push(t("home.minutesShort", { count: Math.round(session.durationSec / 60) }));
+  const sets = countSets(session.exercises).done;
+  if (nothingDone(session)) parts.push(t("session.nothingDoneShort"));
+  else parts.push(sets === 1 ? t("session.setCountOne") : `${sets} ${t("common.sets")}`);
+  return parts.join(" · ");
 }
 
 /** Text für „Letztes Mal“, z. B. „18 kg je Hantel“ + „10 / 10 / 9 / 8“ – bei „Je Seite“ eine Zeile pro Seite */

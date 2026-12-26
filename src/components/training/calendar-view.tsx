@@ -17,10 +17,10 @@ import { Card } from "@/components/ui/card";
 import { formatMetric, type MetricView } from "@/domain/body";
 import { measureCardsForDate, plannedPerDay, planWeekdays } from "@/domain/measure-plans";
 import { dayStatus, planKind, type DayStatus } from "@/domain/schedule";
-import { countSets } from "@/domain/sides";
 import type { BodyMeasurement, Exercise, MeasurePlan, WorkoutPlan, WorkoutSession } from "@/domain/types";
 import { useToday } from "@/hooks/use-today";
 import { dateLocale, isoWeekday, localDateKey } from "@/lib/dates";
+import { sessionSummary } from "@/lib/performance-format";
 import { cn } from "@/lib/utils";
 
 import { exerciseCountLabel, WEEKDAYS } from "@/lib/weekdays";
@@ -31,6 +31,8 @@ type Props = {
   exercisesById: Map<string, Exercise>;
   onStart: (plan: WorkoutPlan, date: Date) => void;
   canStart: boolean;
+  /** erledigtes Training antippen: wieder öffnen oder löschen */
+  onOpenSession: (session: WorkoutSession) => void;
   /** Körperwerte: erfasste Messungen und geplante Messtage */
   measurements?: BodyMeasurement[];
   metrics?: MetricView[];
@@ -46,6 +48,7 @@ export function CalendarView({
   exercisesById,
   onStart,
   canStart,
+  onOpenSession,
   measurements = [],
   metrics = [],
   measurePlans = [],
@@ -76,24 +79,35 @@ export function CalendarView({
       .map((metric) => `${metric.name} ${formatMetric(metric, m.values[metric.key], language)}`)
       .join(" · ");
 
-  const sessionSummary = (session: WorkoutSession) => {
-    const doneSets = countSets(session.exercises).done;
-    const minutes = session.durationSec ? `${t("home.minutesShort", { count: Math.round(session.durationSec / 60) })} · ` : "";
-    return `${minutes}${doneSets} ${t("common.sets")}`;
-  };
-
   const selectedIsFuture = isAfter(startOfDay(selected), startOfDay(today));
 
   /** Eine Liste pro Tag: offen oben, erledigt darunter – Training und Körperwerte gleich behandelt */
   type Entry = { key: string; done: boolean; title: string; subtitle: string; action?: ReactNode };
   const entries: Entry[] = [];
+  const openButton = (label: string, onClick: () => void) => (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-accent hover:bg-white/5"
+      aria-label={`${label} – ${format(selected, "d. MMMM", { locale })}`}
+    >
+      <ArrowRight size={18} aria-hidden />
+    </button>
+  );
+  const doneEntry = (key: string, title: string, session: WorkoutSession): Entry => ({
+    key,
+    done: true,
+    title,
+    subtitle: sessionSummary(session, t),
+    action: openButton(title, () => onOpenSession(session)),
+  });
   const unmatched = [...selectedStatus.completed];
   for (const plan of selectedStatus.planned) {
     const kind = planKind(plan, exercisesById);
     const at = unmatched.findIndex((s) => s.planId === plan.id);
     const session = at >= 0 ? unmatched.splice(at, 1)[0] : undefined;
     if (session) {
-      entries.push({ key: `plan-${plan.id}`, done: true, title: plan.name, subtitle: sessionSummary(session) });
+      entries.push(doneEntry(`plan-${plan.id}`, plan.name, session));
     } else {
       entries.push({
         key: `plan-${plan.id}`,
@@ -115,21 +129,12 @@ export function CalendarView({
   }
   // absolvierte Trainings, deren Plantag es nicht mehr gibt
   for (const session of unmatched) {
-    entries.push({ key: `session-${session.id}`, done: true, title: session.planName, subtitle: sessionSummary(session) });
+    entries.push(doneEntry(`session-${session.id}`, session.planName, session));
   }
   if (onOpenMeasurement) {
     const { cards, free } = measureCardsForDate(measurePlans, measurements, selected);
     const arrow = (label: string, target: { plan?: MeasurePlan; measurement?: BodyMeasurement }) =>
-      !selectedIsFuture && (
-        <button
-          type="button"
-          onClick={() => onOpenMeasurement(selectedKey, target)}
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-accent hover:bg-white/5"
-          aria-label={`${label} – ${format(selected, "d. MMMM", { locale })}`}
-        >
-          <ArrowRight size={18} aria-hidden />
-        </button>
-      );
+      !selectedIsFuture && openButton(label, () => onOpenMeasurement(selectedKey, target));
     // eine Karte pro geplantem Plan: „3× geplant · bereits 2“
     for (const card of cards) {
       const planned = plannedPerDay(card.plan);

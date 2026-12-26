@@ -20,6 +20,12 @@ type SheetProps = {
   dismissible?: boolean;
 };
 
+/**
+ * So lange nach dem Öffnen zählt kein Antippen. Bei schnellem Doppeltippen träfe der zweite Tipp sonst einen Knopf des
+ * Fensters, während es noch hereingleitet: „Training beenden“ hätte so gleich mit abgeschlossen.
+ */
+const IGNORE_TAPS_MS = 400;
+
 /** Bottom Sheet für mobile Dialoge (Bestätigungen, Auswahl, Timer). */
 export function Sheet({ open, onClose, title, description, children, footer, className, tall, dismissible = true }: SheetProps) {
   const { t } = useApp();
@@ -29,6 +35,7 @@ export function Sheet({ open, onClose, title, description, children, footer, cla
   const reduceMotion = useReducedMotion();
   const onCloseRef = useRef(onClose);
   const dismissibleRef = useRef(dismissible);
+  const openedAt = useRef(0);
   useEffect(() => {
     onCloseRef.current = onClose;
     dismissibleRef.current = dismissible;
@@ -36,6 +43,7 @@ export function Sheet({ open, onClose, title, description, children, footer, cla
 
   useEffect(() => {
     if (!open) return;
+    openedAt.current = performance.now();
     const previouslyFocused = document.activeElement as HTMLElement | null;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape" && dismissibleRef.current) onCloseRef.current();
@@ -55,7 +63,14 @@ export function Sheet({ open, onClose, title, description, children, footer, cla
   return createPortal(
     <AnimatePresence>
       {open && (
-        <div className="fixed inset-0 z-[70] flex items-end justify-center">
+        <div
+          className="fixed inset-0 z-[70] flex items-end justify-center"
+          onClickCapture={(event) => {
+            if (performance.now() - openedAt.current >= IGNORE_TAPS_MS) return;
+            event.preventDefault();
+            event.stopPropagation();
+          }}
+        >
           <motion.div
             className="absolute inset-0 bg-black/70 backdrop-blur-[2px]"
             initial={{ opacity: 0 }}

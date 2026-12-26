@@ -1,3 +1,4 @@
+import { reopenedSession } from "@/domain/active-session";
 import { planWeekdays } from "@/domain/measure-plans";
 import { defaultBodySettings, normalizeBodySettings } from "@/domain/body";
 import { sortMeasurements } from "@/domain/body-stats";
@@ -253,6 +254,20 @@ export function createLocalRepositories(db: MoveUpDatabase) {
         return { session: next, created: true };
       });
       if (result.created) notifyDataChanged();
+      return result;
+    },
+    async reopenSession(id) {
+      const profileId = await currentProfileId();
+      const result = await db.transaction("rw", db.sessions, async () => {
+        const open = (await sessionsQuery(profileId).toArray()).filter((s) => !s.completedAt).at(-1);
+        if (open) return { session: open, reopened: open.id === id };
+        const session = await db.sessions.get(id);
+        if (session?.profileId !== profileId) return undefined;
+        const next = reopenedSession(session, new Date());
+        await db.sessions.put(next);
+        return { session: next, reopened: true };
+      });
+      if (result?.reopened) notifyDataChanged();
       return result;
     },
     async deleteSession(id) {

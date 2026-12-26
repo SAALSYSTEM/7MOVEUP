@@ -70,6 +70,70 @@ describe("Training starten – nie eine zweite offene Session (Repository)", () 
   });
 });
 
+describe("Beendetes Training wieder öffnen (Repository)", () => {
+  const fresh = (name: string) => {
+    const db = new MoveUpDatabase(name);
+    return { db, workouts: createLocalRepositories(db).workouts };
+  };
+  const finish = (s: WorkoutSession, completedAt = "2026-11-09T08:00:00.000Z") => ({ ...s, completedAt, durationSec: 600 });
+
+  it("macht aus dem beendeten wieder das laufende Training, ohne ein zweites anzulegen", async () => {
+    const { db, workouts } = fresh("reopen-1");
+    await workouts.saveSession(finish(session("a", "p1")));
+    const result = await workouts.reopenSession("a");
+    expect(result?.reopened).toBe(true);
+    expect((await workouts.getActiveSession())?.id).toBe("a");
+    expect(await workouts.getCompletedSessions()).toHaveLength(0);
+    expect(await db.sessions.count()).toBe(1);
+  });
+
+  it("öffnet nie ein zweites Training neben einem laufenden", async () => {
+    const { workouts } = fresh("reopen-2");
+    await workouts.saveSession(finish(session("a", "p1")));
+    await workouts.startSession(session("b", "p2", "2026-11-09T09:00:00.000Z"));
+    const result = await workouts.reopenSession("a");
+    expect(result).toMatchObject({ reopened: false, session: { id: "b" } });
+    expect((await workouts.getCompletedSessions()).map((s) => s.id)).toEqual(["a"]);
+  });
+
+  it("doppelt getippt bleibt es dasselbe Training mit derselben Startzeit", async () => {
+    const { workouts } = fresh("reopen-3");
+    await workouts.saveSession(finish(session("a", "p1")));
+    const [first, second] = await Promise.all([workouts.reopenSession("a"), workouts.reopenSession("a")]);
+    expect(first?.reopened && second?.reopened).toBe(true);
+    expect(second?.session.startedAt).toBe(first?.session.startedAt);
+  });
+
+  it("gelöschte Trainings kommen nicht zurück, andere bleiben unberührt", async () => {
+    const { workouts } = fresh("reopen-4");
+    await workouts.saveSession(finish(session("a", "p1")));
+    await workouts.saveSession(finish(session("b", "p1", "2026-11-09T09:00:00.000Z")));
+    await workouts.deleteSession("a");
+    expect(await workouts.reopenSession("a")).toBeUndefined();
+    expect((await workouts.getCompletedSessions()).map((s) => s.id)).toEqual(["b"]);
+  });
+
+  it("ein leer beendetes Training zählt nicht als „Letztes Mal“", async () => {
+    const { workouts } = fresh("reopen-5");
+    const cardio = (id: string, startedAt: string, done: boolean): WorkoutSession => ({
+      ...finish(session(id, "p1", startedAt)),
+      exercises: [
+        {
+          id: `${id}-e`,
+          exerciseId: "ergometer",
+          name: { de: "Ergometer", en: "Stationary Bike" },
+          trackingType: "cardio",
+          target: { sets: 1, durationSec: 1800 },
+          sets: [{ durationSec: 1800, watts: 110, done }],
+        },
+      ],
+    });
+    await workouts.saveSession(cardio("a", "2026-11-07T07:00:00.000Z", true));
+    await workouts.saveSession(cardio("b", "2026-11-09T07:00:00.000Z", false));
+    expect((await workouts.getLastPerformance("ergometer"))?.sessionId).toBe("a");
+  });
+});
+
 describe("startSessionFromPlan – zentrale Startlogik", () => {
   afterEach(async () => {
     for (let open = await workoutRepository.getActiveSession(); open; open = await workoutRepository.getActiveSession()) {

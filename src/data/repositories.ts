@@ -64,6 +64,11 @@ export interface WorkoutRepository {
    * Fenster können keine zweite offene Session erzeugen.
    */
   startSession(session: WorkoutSession): Promise<{ session: WorkoutSession; created: boolean }>;
+  /**
+   * Öffnet ein beendetes Training wieder, aber nie neben einem laufenden: Dann kommt das laufende zurück
+   * (`reopened: false`). `undefined` = das Training gibt es nicht mehr.
+   */
+  reopenSession(id: string): Promise<{ session: WorkoutSession; reopened: boolean } | undefined>;
   deleteSession(id: string): Promise<void>;
   /** letzte abgeschlossene Leistung einer Übung, optional vor einem Zeitpunkt */
   getLastPerformance(exerciseId: string, beforeIso?: string): Promise<PerformanceSnapshot | undefined>;
