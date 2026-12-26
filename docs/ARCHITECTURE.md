@@ -41,6 +41,17 @@ Keine Blob-Videos in V1.
 
 Ein Export enthält nur den aktuellen Nutzer. Format versioniert mit `schemaVersion` (aktuell 6; Version 1 bis 5 werden weiterhin importiert). Was eine ältere Datei noch nicht kennt, lässt der Import stehen (`backupScope`).
 
+## Serverteil für die KI-Schätzung
+
+`worker/` ist ein Cloudflare Worker im selben Projekt. Nur Adressen unter `/api/` laufen durch ihn (`run_worker_first` in `wrangler.jsonc`), die App selbst wird weiter als Dateien ausgeliefert.
+
+- `GET /api/estimate`: Gilt der Code, wie viel ist heute frei? `POST /api/estimate`: `{ text, photo?, language }` → `{ estimate, left }` oder `{ error }` (`EstimateFailure`). Der Code steht in der Kopfzeile `Authorization`.
+- **Einrichten:** zwei Secrets im Cloudflare-Dashboard (Workers & Pages → 7moveup → Settings → Variables and Secrets): `GEMINI_API_KEY` und `KI_CODES` (`name:code, name:code`, je Code mindestens 12 Zeichen, ohne Komma und Semikolon). Fehlt eines, ist die KI aus. Das ist zugleich der Ausschalter.
+- **Zähler:** KV-Speicher `USAGE`, legt Cloudflare beim ersten Deployment selbst an. Je Anfrage ein Schlüssel `Tag/Name/Zeit` mit Modell und Token als Metadaten, nach 400 Tagen gelöscht. Nie Text, Foto oder Ergebnis. Grenze: 20 pro Code und Tag. Kein D1, weil Workers Builds dafür keine Rechte hat; kein Durable Object, weil sich danach nicht mehr auf ältere Versionen zurückrollen lässt.
+- **Google:** Modell, Adresse, Anweisung und Antwortschema stehen nur in `worker/google.ts`. Die Antwort wird geprüft (`readEstimate`): Unmögliches wird abgelehnt, unpassende Kalorien werden aus den Nährwerten berechnet.
+- **Vorschau-Versionen** übernehmen keine Secrets der Produktion. Dort gilt der Code `vorschau` (`KI_TEST` in `previews`), und die Antwort ist immer dasselbe Beispiel. In der Produktion darf `KI_TEST` nicht stehen.
+- Aus `worker/index.ts` darf nur der Standard-Export kommen, sonst startet der Worker nicht. Lokal prüfen: `npx wrangler dev`.
+
 ## Supabase später
 
 Die UI soll von lokalen Details entkoppelt sein. Später können Repository-Implementierungen ausgetauscht werden. Mögliche Tabellen: profiles, exercises, exercise_notes, workout_plans, workout_sessions, session_exercises, session_sets, settings.

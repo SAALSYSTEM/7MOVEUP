@@ -50,7 +50,7 @@ async function ask<T>(code: string, init?: RequestInit): Promise<Answer<T>> {
   try {
     const response = await fetch(ESTIMATE_PATH, {
       ...init,
-      headers: { authorization: `Bearer ${code}`, "content-type": "application/json" },
+      headers: { authorization: `Bearer ${encodeURIComponent(code)}`, "content-type": "application/json" },
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     return (await response.json()) as Answer<T>;

@@ -4,7 +4,7 @@ Stand: Version 1.11.3 (`main`, Cloudflare-Produktion), freigegeben am 2026-12-26
 
 ## Grundsätze
 
-- **Local-first:** alle Daten in IndexedDB auf dem Gerät. Kein Account, kein Supabase, keine Server-Datenbank, kein Cloud-Sync.
+- **Local-first:** alle Daten in IndexedDB auf dem Gerät. Kein Account, kein Supabase, keine Server-Datenbank, kein Cloud-Sync. Einzige Ausnahme ist die KI-Schätzung: Ein kleiner Serverteil reicht Text und Foto an Google weiter und zählt den Verbrauch je Freischaltcode.
 - **Datensicherung = Backup-Datei** (Mehr → Daten sichern / importieren). Gerätewechsel und Preview-Tests laufen über Export → Import.
 - **Bestehende Daten gehen nie verloren:** Schema-Änderungen nur additiv (neue Tabellen, optionale Felder). Alte Backups bleiben importierbar und löschen nichts, was sie noch nicht kennen.
 - **Kein Overengineering:** eine Lösung pro Aufgabe, keine Archive, keine Statusmodelle, keine großen Bibliotheken.
@@ -88,6 +88,11 @@ Der Kalender hat keinen eigenen Navigationspunkt; er öffnet sich über „Kalen
   - Schnittstelle v2 (`open-food-facts.ts`): Aufbau eingefroren, v3 ändert sich noch. Die App nennt sich im Feld `X-User-Agent`. Grenze dort: 15 Abfragen pro Minute und Anschluss.
   - Erkennung (`barcode-reader.ts`, `barcode-image.ts`): ZXing als WebAssembly, je Bild drei Versuche (geglättet, geschärft, roh), jedes zweite Bild um 90° gedreht. Erst zwei gleiche Lesungen zählen.
   - Die Kamera ist aus, sobald etwas erkannt ist, das Fenster schließt oder die App in den Hintergrund geht.
+- **KI-Schätzung** (`estimate-sheet.tsx`, `src/domain/estimate.ts`, Server in `worker/`): bewusst der letzte Weg unter „Nicht dabei?“, Suchen, Scannen und Anlegen sind genauer. Nur sichtbar, wenn auf dem Gerät ein Freischaltcode liegt (Mehr → KI-Schätzung, `localStorage`, nicht im Backup).
+  - Die KI nennt nur Zutaten mit Gramm und Werten je 100 g. Summe, Ändern und Entfernen laufen über die Rezeptlogik, ohne weitere Anfrage. Der Name oben ist änderbar, ½ · ¾ · alles, auf Wunsch als Rezept.
+  - Textfeld zuerst, Foto freiwillig: Zutaten mit Mengen machen die Schätzung deutlich genauer als ein Foto allein.
+  - Einträge behalten `estimated: true` und zeigen „KI-Schätzung“. Das Feld ist freiwillig; ältere Versionen (Backup-Format 6) überlesen es.
+  - Das Foto wird auf dem Gerät auf 1024 px verkleinert und neu als JPEG erzeugt (ohne Aufnahmeort), danach verworfen.
 - **Teilen** (`src/lib/food-share.ts`): lesbare Nachricht mit kurzem Code am Ende. Bewusst kein Link: Auf dem iPhone würde er Safari öffnen, dessen Speicher von der App auf dem Home-Bildschirm getrennt ist.
 - Jedes Handy hat seine eigene Liste. Eine gemeinsame Liste bräuchte einen Server.
 

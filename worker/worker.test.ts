@@ -29,7 +29,7 @@ const env = (patch: Partial<Env> = {}): Env => ({
   ...patch,
 });
 const call = async (body: unknown, { code = CODE, settings = env(), method = "POST" } = {}) => {
-  const request = new Request(URL_, { method, headers: { authorization: `Bearer ${code}` }, body: method === "POST" ? JSON.stringify(body) : undefined });
+  const request = new Request(URL_, { method, headers: { authorization: `Bearer ${encodeURIComponent(code)}` }, body: method === "POST" ? JSON.stringify(body) : undefined });
   const response = await worker.fetch(request, settings, { waitUntil: (promise) => void waiting.push(promise) });
   return { status: response.status, body: await response.json() };
 };
@@ -60,6 +60,13 @@ describe("Zugang", () => {
   it("lehnt falsche, leere und halbe Codes ab, ohne Google zu fragen", async () => {
     for (const code of ["falsch-falsch-falsch", "", CODE.slice(0, -1), `${CODE}x`]) expect((await call({ text: "Skyr" }, { code })).body).toEqual({ error: "code" });
     expect(google).not.toHaveBeenCalled();
+  });
+
+  it("kommt mit Umlauten und Sonderzeichen im Code zurecht", async () => {
+    const settings = env({ KI_CODES: "anna:Käsebrötchen%+/=99" });
+    expect((await call(undefined, { method: "GET", code: "Käsebrötchen%+/=99", settings })).status).toBe(200);
+    const broken = new Request(URL_, { headers: { authorization: "Bearer %E0%A4%A" } });
+    expect((await worker.fetch(broken, settings, { waitUntil: () => undefined })).status).toBe(401);
   });
 
   it("nennt mit gültigem Code, was heute noch frei ist", async () => {

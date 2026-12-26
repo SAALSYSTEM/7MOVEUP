@@ -2,6 +2,14 @@
 
 Alle nennenswerten Änderungen an 7MOVEUP. Neueste oben.
 
+## Unveröffentlicht
+
+- **Mit KI schätzen:** Nährwerte aus einer Beschreibung, einem Foto oder beidem, zum Beispiel im Restaurant. Der Knopf steht beim Eintragen ganz unten unter „Nicht dabei?“. Das Ergebnis sind Zutaten mit Gramm: antippen, ändern, entfernen oder ergänzen, die Summe rechnet die App sofort neu. ½, ¾ oder alles gegessen, auf Wunsch als Rezept speichern. Einträge bleiben als „KI-Schätzung“ erkennbar.
+- **Freischaltcode:** Ohne Code (Mehr → KI-Schätzung) ist die Funktion unsichtbar und der Server lehnt ab. 20 Schätzungen pro Code und Tag. Der Code steht nicht im Backup.
+- **Datenschutz:** An Google gehen nur Beschreibung und Foto, erst beim Tippen auf „Nährwerte schätzen“. Das Foto wird vorher auf dem Handy verkleinert und ohne Aufnahmeort neu erzeugt. Der Server speichert nur, wann welcher Code wie viel verbraucht hat.
+- **Serverteil:** kleiner Cloudflare Worker, nur für Adressen unter `/api/`. Ohne die Secrets `GEMINI_API_KEY` und `KI_CODES` ist die KI aus.
+- Keine Änderung an Datenbank oder Backup-Format. Einträge bekommen ein freiwilliges Zusatzfeld.
+
 ## 1.11.3 – 2026-12-26
 
 - **Versehentlich beendet:** Direkt nach dem Abschließen steht oben „Rückgängig“. Später geht es über Heute (das erledigte Training antippen) oder den Kalender (Pfeil): „Wieder öffnen“ am selben Tag. Alle Eingaben bleiben, die Laufzeit macht dort weiter, wo sie war.

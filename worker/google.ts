@@ -25,7 +25,7 @@ const instruction = (language: Language) => `Du schätzt Nährwerte für ein Ern
 - Bratfett, Öl, Butter, Soßen, Dressing und zugesetzter Zucker sind eigene Zutaten. Vergiss sie nicht.
 - grams ist das Gewicht dieser Zutat in Gramm. Alle Nährwerte gelten je 100 g der Zutat, nie für die ganze Menge.
 - Höchstens 12 Zutaten, Kleines fasst du zusammen.
-- Zucker, gesättigte Fettsäuren, Ballaststoffe und Salz: null, wenn du sie nicht einigermaßen kennst.
+- Zucker, gesättigte Fettsäuren, Ballaststoffe und Salz: übliche Werte dieser Zutat; null, wenn du sie nicht einigermaßen kennst.
 - alcohol_per_100g (Gramm Alkohol) nur bei alkoholischen Getränken, sonst null.
 - name ist ein kurzer, natürlicher Name für die ganze Mahlzeit, höchstens 60 Zeichen.
 - Alle Namen auf ${LANGUAGE_NAME[language]}.

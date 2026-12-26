@@ -1,5 +1,6 @@
 # Schutzregeln, Cloudflare wendet sie beim Ausliefern an. Die App spricht nur mit ihrer eigenen Adresse und mit Open Food
 # Facts (Nummer eines unbekannten Barcodes) und bettet Übungsvideos von YouTube ein. Alles andere blockt der Browser.
+# Mit Google (KI-Schätzung) spricht nur der Serverteil unter /api/, nie die App selbst.
 # wasm-unsafe-eval erlaubt die Barcode-Erkennung (WebAssembly), kein eval in JavaScript.
 /*
   Content-Security-Policy: default-src 'self'; connect-src 'self' https://world.openfoodfacts.org; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob: mediastream:; frame-src https://www.youtube-nocookie.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'

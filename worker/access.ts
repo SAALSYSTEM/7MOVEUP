@@ -22,7 +22,13 @@ export function readCodes(value: string | undefined): Code[] {
 
 /** Name zum Freischaltcode aus der Anfrage; `undefined` = kein gültiger Code */
 export async function nameOf(request: Request, codes: Code[]): Promise<string | undefined> {
-  const given = (request.headers.get("authorization") ?? "").replace(/^Bearer /, "");
+  let given: string;
+  try {
+    // kodiert verschickt, denn Kopfzeilen dürfen keine Umlaute enthalten
+    given = decodeURIComponent((request.headers.get("authorization") ?? "").replace(/^Bearer /, ""));
+  } catch {
+    return undefined;
+  }
   const matches = await Promise.all(codes.map(async ({ name, code }) => ((await sameText(given, code)) ? name : undefined)));
   return matches.find(Boolean);
 }
