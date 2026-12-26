@@ -115,5 +115,5 @@ Die GitHub-Pages-Vorschau (`.github/workflows/deploy-pages.yml`) baut mit `BASE_
 
 ## Status
 
-- Veröffentlicht: 1.11.2 (Cloudflare Workers, `main`) – Stückgewichte, Umschalten Gramm/Stück, Update-Hinweis, siehe `CHANGELOG.md`.
+- Veröffentlicht: 1.11.3 (Cloudflare Workers, `main`) – Beendetes Training wieder öffnen oder löschen, siehe `CHANGELOG.md`.
 - Supabase ist bewusst nicht angebunden; die Repository-Schicht ist dafür vorbereitet.

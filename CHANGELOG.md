@@ -2,7 +2,7 @@
 
 Alle nennenswerten Änderungen an 7MOVEUP. Neueste oben.
 
-## Unveröffentlicht
+## 1.11.3 – 2026-12-26
 
 - **Versehentlich beendet:** Direkt nach dem Abschließen steht oben „Rückgängig“. Später geht es über Heute (das erledigte Training antippen) oder den Kalender (Pfeil): „Wieder öffnen“ am selben Tag. Alle Eingaben bleiben, die Laufzeit macht dort weiter, wo sie war.
 - **Training löschen:** an derselben Stelle, auch an früheren Tagen, mit Rückfrage. Ein leeres Training erkennt man an „nichts abgehakt“.
