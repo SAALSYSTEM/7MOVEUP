@@ -57,7 +57,7 @@ function prefillSet(
         durationSec: item.durationSec ?? exercise.defaultDurationSec ?? 30 * 60,
         watts: lastSet?.watts,
         rpm: lastSet?.rpm,
-        heartRate: lastSet?.heartRate,
+        // kein Puls: Der ist gemessen, nicht eingestellt. Ein übernommener Wert würde die Entwicklung verfälschen.
         done: false,
       };
   }

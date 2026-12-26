@@ -1,5 +1,5 @@
 import { format } from "date-fns";
-import { Check, Info, Minus, Plus, StickyNote, Timer, TrendingDown, TrendingUp } from "lucide-react";
+import { Check, HeartPulse, Info, Minus, Plus, StickyNote, Timer, TrendingDown, TrendingUp } from "lucide-react";
 
 import { useApp } from "@/app/app-context";
 import { Card } from "@/components/ui/card";
@@ -217,6 +217,7 @@ export function SessionExerciseCard({
           <CardioInputs
             entry={entry}
             name={name}
+            lastHeartRate={last?.sets[0]?.heartRate}
             onUpdate={(patch) => updateSet(0, patch)}
             onToggle={() => toggleDone(0)}
             onOpenTimer={() => onOpenTimer(0)}
@@ -340,12 +341,15 @@ export function SessionExerciseCard({
 function CardioInputs({
   entry,
   name,
+  lastHeartRate = 120,
   onUpdate,
   onToggle,
   onOpenTimer,
 }: {
   entry: SessionExercise;
   name: string;
+  /** Startwert für „+“ und „−“, solange kein Puls eingetragen ist */
+  lastHeartRate?: number;
   onUpdate: (patch: Partial<SetLog>) => void;
   onToggle: () => void;
   /** Countdown über die eingestellten Minuten – wie bei Zeitübungen */
@@ -356,7 +360,7 @@ function CardioInputs({
   if (!set) return null;
   return (
     <div>
-      <div className="grid grid-cols-2 gap-x-3 gap-y-6 pb-2">
+      <div className="grid grid-cols-1 gap-x-3 gap-y-6 pb-2 min-[350px]:grid-cols-2">
         <Stepper
           value={set.durationSec == null ? undefined : Math.round(set.durationSec / 60)}
           onChange={(v) => onUpdate({ durationSec: v == null ? undefined : v * 60 })}
@@ -366,7 +370,14 @@ function CardioInputs({
         />
         <Stepper value={set.watts} onChange={(v) => onUpdate({ watts: v })} label={t("session.watts")} unit={t("session.watts")} step={5} max={2000} />
         <Stepper value={set.rpm} onChange={(v) => onUpdate({ rpm: v })} label={t("session.rpm")} unit={t("session.rpm")} max={250} />
-        <Stepper value={set.heartRate} onChange={(v) => onUpdate({ heartRate: v })} label={t("session.heartRate")} unit={t("session.heartRate")} max={250} />
+        <Stepper
+          value={set.heartRate}
+          onChange={(v) => onUpdate({ heartRate: v })}
+          label={t("session.heartRateEnd")}
+          unit={t("session.heartRate")}
+          next={(value, direction) => (value > 0 ? value + direction : lastHeartRate)}
+          max={250}
+        />
       </div>
       <div className="mt-4 flex gap-2">
         <button
@@ -392,6 +403,11 @@ function CardioInputs({
           </button>
         </HapticTap>
       </div>
+      {set.done && !set.heartRate && (
+        <p className="mt-3 flex items-start gap-2 text-[13px] font-semibold leading-snug text-accent-light">
+          <HeartPulse size={16} className="mt-px shrink-0" aria-hidden /> {t("session.heartRateHint")}
+        </p>
+      )}
     </div>
   );
 }

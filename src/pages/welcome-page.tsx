@@ -13,7 +13,7 @@ import { markWelcomeSeen } from "@/lib/welcome";
 const STEPS = ["step1", "step2", "step3", "step4", "step5"] as const;
 /** Fragen zum Aufklappen, damit die Seite kurz bleibt */
 const FAQ = [
-  { title: "welcome.faqTraining", items: ["reopen", "otherDay", "heavier", "videos", "own"] },
+  { title: "welcome.faqTraining", items: ["reopen", "otherDay", "heavier", "pulse", "videos", "own"] },
   { title: "welcome.faqFood", items: ["again", "goal", "water", "ai"] },
   { title: "welcome.faqApp", items: ["move", "offline", "privacy", "update", "sound"] },
 ] as const;

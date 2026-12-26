@@ -148,6 +148,22 @@ describe("startSessionFromPlan – zentrale Startlogik", () => {
     expect(result.session.exercises).toHaveLength(1);
   });
 
+  it("übernimmt bei Cardio Watt und RPM vom letzten Mal, aber nie den Puls", async () => {
+    const cardio: WorkoutPlan = { ...plan("p-cardio"), items: [{ id: "c1", exerciseId: "ergometer", sets: 1, durationSec: 1800 }] };
+    const { session: first } = await startSessionFromPlan(cardio);
+    const [entry] = first.exercises;
+    await workoutRepository.saveSession({
+      ...first,
+      completedAt: new Date().toISOString(),
+      exercises: [{ ...entry, sets: [{ ...entry.sets[0], watts: 110, rpm: 80, heartRate: 134, done: true }] }],
+    });
+    const { session: next } = await startSessionFromPlan(cardio);
+    expect(next.id).not.toBe(first.id);
+    expect(next.exercises[0].sets[0]).toMatchObject({ durationSec: 1800, watts: 110, rpm: 80, done: false });
+    expect(next.exercises[0].sets[0].heartRate).toBeUndefined();
+    await workoutRepository.deleteSession(first.id);
+  });
+
   it("läuft dasselbe Training schon, wird es fortgesetzt", async () => {
     const first = await startSessionFromPlan(plan("p1"));
     const again = await startSessionFromPlan(plan("p1"));

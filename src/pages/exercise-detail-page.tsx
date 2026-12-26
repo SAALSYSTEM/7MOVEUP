@@ -7,6 +7,7 @@ import { useApp } from "@/app/app-context";
 import { ExerciseNotesVideos } from "@/components/exercises/exercise-notes-videos";
 import { EmptyState, Page } from "@/components/layout/page";
 import { SubHeader } from "@/components/layout/sub-header";
+import { PulseHistory } from "@/components/training/pulse-history";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/chip";
@@ -124,6 +125,8 @@ export function ExerciseDetailPage() {
           </div>
         </Card>
       )}
+
+      {exercise.trackingType === "cardio" && <PulseHistory exerciseId={exercise.id} />}
 
       <ExerciseNotesVideos key={exercise.id} exercise={exercise} note={data?.note} className="mt-7" />
 

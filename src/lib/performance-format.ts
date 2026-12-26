@@ -7,7 +7,7 @@ import { formatKg, weightUnitLabel } from "./exercise-format";
 
 export type PerformanceText = { headline?: string; detail: string };
 
-function durationText(sec: number | undefined, t: Translate) {
+export function durationText(sec: number | undefined, t: Translate) {
   if (!sec) return "–";
   if (sec >= 60) {
     const min = Math.floor(sec / 60);

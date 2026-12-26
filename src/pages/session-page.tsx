@@ -24,6 +24,7 @@ import { formatDuration } from "@/lib/dates";
 import { dismissKeyboard } from "@/lib/viewport";
 import { tick, unlockAudio } from "@/services/feedback";
 import { nothingDone, restoreTimers, type TimerResume } from "@/domain/active-session";
+import { MIN_PULSE } from "@/domain/cardio";
 import { REQUIRED_SESSIONS } from "@/domain/progression";
 import { markSidesDone, openRows, type SideResult } from "@/domain/side-sequence";
 import { countSets, isPairDone, partnerIndex, usesSides } from "@/domain/sides";
@@ -68,6 +69,8 @@ export function SessionPage() {
   const [finishOpen, setFinishOpen] = useState(false);
   const [discardOpen, setDiscardOpen] = useState(false);
   const [durationMin, setDurationMin] = useState<number | undefined>();
+  /** Cardio ohne Puls: beim Abschließen nachfragen. Die Felder bleiben stehen, auch wenn der Wert eingetragen ist. */
+  const [askPulse, setAskPulse] = useState<number[]>([]);
   const [showPlanNotes, setShowPlanNotes] = useState(false);
   /** Info-Sheet: Übung bleibt gesetzt, solange das Sheet ausblendet */
   const [info, setInfo] = useState<{ exerciseId: string; open: boolean } | null>(null);
@@ -309,6 +312,7 @@ export function SessionPage() {
   const openFinish = () => {
     dismissKeyboard();
     setDurationMin(Math.max(1, Math.round(elapsed / 60)));
+    setAskPulse(session.exercises.flatMap(({ trackingType, sets }, i) => (trackingType === "cardio" && sets[0]?.done && !sets[0].heartRate ? [i] : [])));
     setFinishOpen(true);
   };
 
@@ -523,6 +527,22 @@ export function SessionPage() {
         }
       >
         <NumberField label={t("session.durationLabel")} value={durationMin} min={1} max={600} onChange={setDurationMin} className="max-w-[200px]" />
+        {askPulse.map((index) => {
+          const entry = session.exercises[index];
+          const [set, ...others] = entry.sets;
+          return (
+            <NumberField
+              key={entry.id}
+              inline
+              label={t("session.heartRateFor", { name: localized(entry.name, language) })}
+              value={set.heartRate}
+              min={MIN_PULSE}
+              max={250}
+              onChange={(heartRate) => updateExercise(index, { ...entry, sets: [{ ...set, heartRate }, ...others] })}
+              className="mt-5"
+            />
+          );
+        })}
       </Sheet>
 
       <ConfirmSheet

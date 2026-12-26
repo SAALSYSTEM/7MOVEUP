@@ -1,5 +1,5 @@
 import { format } from "date-fns";
-import { ChevronDown, ChevronRight, ClipboardList, Plus, SlidersHorizontal } from "lucide-react";
+import { ChevronDown, ChevronRight, ClipboardList, HeartPulse, Plus, SlidersHorizontal } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
@@ -9,8 +9,9 @@ import { MeasurementSheet } from "@/components/body/measurement-sheet";
 import { AppHeader, PageTitle } from "@/components/layout/app-header";
 import { Page } from "@/components/layout/page";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Card, SectionTitle } from "@/components/ui/card";
 import { Segmented } from "@/components/ui/segmented";
+import { exerciseRepository, workoutRepository } from "@/data";
 import { formatMetric, formatNumber, kpiMetrics, roundTo, toDisplay, type MetricView } from "@/domain/body";
 import {
   BODY_PERIODS,
@@ -23,9 +24,12 @@ import {
   type BodyPeriod,
   type SeriesPoint,
 } from "@/domain/body-stats";
+import { latestPulses } from "@/domain/cardio";
 import type { BodyMeasurement } from "@/domain/types";
 import { useBodyData } from "@/hooks/use-body-data";
+import { useData } from "@/hooks/use-data";
 import { useToday } from "@/hooks/use-today";
+import { localized } from "@/i18n";
 import { dateLocale, localDateKey, parseDateKey } from "@/lib/dates";
 
 const DAY_MS = 864e5;
@@ -152,8 +156,42 @@ export function ProgressPage() {
         </>
       )}
 
+      <CardioPulse shortDate={shortDate} />
+
       <MeasurementSheet open={captureOpen} onClose={() => setCaptureOpen(false)} />
     </Page>
+  );
+}
+
+/** Cardio-Übungen mit eingetragenem Puls: letzter Wert, antippen zeigt die Entwicklung */
+function CardioPulse({ shortDate }: { shortDate: (key: string) => string }) {
+  const { t, language } = useApp();
+  const { data } = useData(async () => {
+    const latest = latestPulses(await workoutRepository.getCompletedSessions());
+    const exercises = await Promise.all(latest.map(({ exerciseId }) => exerciseRepository.getById(exerciseId)));
+    return latest.filter((_, i) => exercises[i]);
+  });
+  if (!data?.length) return null;
+  return (
+    <section className="mt-6" aria-labelledby="cardio-title">
+      <SectionTitle id="cardio-title">{t("progress.cardio")}</SectionTitle>
+      <Card className="divide-y divide-line">
+        {data.map(({ exerciseId, name, point }) => (
+          <Link key={exerciseId} to={`/exercises/${encodeURIComponent(exerciseId)}`} className="flex items-center gap-3 p-4">
+            <HeartPulse size={20} className="shrink-0 text-accent" aria-hidden />
+            <span className="min-w-0 flex-1">
+              <span className="block font-bold">{localized(name, language)}</span>
+              <span className="block text-xs text-subtle">
+                {shortDate(point.date)}
+                {point.watts ? ` · ${point.watts} W` : ""}
+              </span>
+            </span>
+            <span className="tabular shrink-0 font-black">{point.heartRate} bpm</span>
+            <ChevronRight size={18} className="shrink-0 text-subtle" aria-hidden />
+          </Link>
+        ))}
+      </Card>
+    </section>
   );
 }
 
