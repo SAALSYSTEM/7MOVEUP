@@ -192,6 +192,7 @@ const portionSchema = z.object({
   piece: pieceSchema.optional(),
   amount,
   unit: z.enum(["piece", "base"]),
+  estimated: z.literal(true).optional(),
 });
 
 const foodSchema = z.object({

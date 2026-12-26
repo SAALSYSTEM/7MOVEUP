@@ -319,6 +319,8 @@ export type FoodPortion = {
   /** Anzahl Stücke oder Gramm bzw. Milliliter */
   amount: number;
   unit: "piece" | "base";
+  /** von der KI geschätzt – steht so auch beim Eintrag */
+  estimated?: true;
 };
 
 export type RecipeIngredient = FoodPortion & { id: string };

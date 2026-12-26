@@ -48,6 +48,8 @@ export default defineConfig({
         // wasm = Barcode-Erkennung: lädt im Hintergrund mit und geht danach auch offline
         globPatterns: ["**/*.{js,css,html,png,svg,woff2,webmanifest,wasm}"],
         navigateFallback: "index.html",
+        // der Serverteil antwortet selbst (worker/)
+        navigateFallbackDenylist: [/^\/api\//],
         cleanupOutdatedCaches: true,
       },
     }),
@@ -59,6 +61,6 @@ export default defineConfig({
   },
   test: {
     environment: "node",
-    include: ["src/**/*.test.ts"],
+    include: ["src/**/*.test.ts", "worker/**/*.test.ts"],
   },
 });

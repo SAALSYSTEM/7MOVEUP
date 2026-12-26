@@ -1,7 +1,10 @@
-// Cloudflare Workers (Static Assets) – Deployment über den GitHub-Import (Workers Builds).
+// Cloudflare Workers – Deployment über den GitHub-Import (Workers Builds). Die App besteht aus Dateien (Static Assets);
+// nur Adressen unter /api/ laufen durch den kleinen Serverteil in worker/ („Mit KI schätzen“).
 // Workers Builds überschreibt "name" automatisch mit dem Namen des verbundenen Workers.
 {
   "name": "7moveup",
+  "main": "worker/index.ts",
+  "tsconfig": "tsconfig.worker.json",
   "compatibility_date": "2026-06-01",
   // baut vor jedem `wrangler deploy` – unabhängig davon, was im Dashboard als Build-Befehl steht
   "build": {
@@ -9,9 +12,17 @@
   },
   "assets": {
     "directory": "./dist",
+    "binding": "ASSETS",
     // SPA: unbekannte Pfade wie /training liefern index.html
-    "not_found_handling": "single-page-application"
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
   },
-  // Pflicht für `wrangler preview` (Preview-Builds auf Nicht-Production-Branches); leer genügt
-  "previews": {}
+  // Zählt den KI-Verbrauch. Ohne "id" legt Cloudflare den Speicher beim ersten Deployment selbst an. Bewusst KV: Dafür
+  // reichen die Rechte von Workers Builds (für D1 nicht), und das Zurückrollen auf ältere Versionen bleibt möglich.
+  "kv_namespaces": [{ "binding": "USAGE" }],
+  // Vorschau-Versionen anderer Branches übernehmen keine Einstellungen und Secrets der Produktion. Mit diesem Code gibt es
+  // dort Beispielantworten statt Google. In der Produktion darf KI_TEST nie stehen.
+  "previews": {
+    "vars": { "KI_TEST": "vorschau" }
+  }
 }
