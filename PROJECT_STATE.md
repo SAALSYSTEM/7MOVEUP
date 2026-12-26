@@ -1,6 +1,6 @@
 # 7MOVEUP – Projektstand
 
-Stand: Version 1.12.1 (`main`, Cloudflare-Produktion), freigegeben am 2026-12-26. Änderungen: [`CHANGELOG.md`](CHANGELOG.md).
+Stand: Version 1.12.2 (`main`, Cloudflare-Produktion), freigegeben am 2026-12-26. Änderungen: [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Grundsätze
 

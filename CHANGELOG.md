@@ -2,6 +2,12 @@
 
 Alle nennenswerten Änderungen an 7MOVEUP. Neueste oben.
 
+## 1.12.2 – 2026-12-26
+
+- **KI-Schätzung mit echtem Google:** Das Antwortschema enthielt Grenzwerte, mit denen Google Anfragen ablehnt. Sie sind raus, geprüft wird weiter auf dem eigenen Server.
+- **Genauere Fehlermeldungen:** Die App unterscheidet jetzt, ob Google gerade nicht erreichbar ist, die Anfrage ablehnt oder eine unbrauchbare Antwort schickt. Darunter steht klein die genaue Meldung von Google.
+- Keine Änderung an Datenbank, Backup-Format oder vorhandenen Daten.
+
 ## 1.12.1 – 2026-12-26
 
 - **„Neu hier?“ erweitert:** Essen eintragen ist jetzt ein eigener Schritt. Dazu 14 Fragen zum Aufklappen, zum Beispiel „Training aus Versehen beendet?“, „Wie lege ich mein Ziel fest?“, „Neues Handy?“ und „Was verlässt mein Handy?“. Die bisherigen Tipps stecken in den Antworten.
