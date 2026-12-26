@@ -2,6 +2,15 @@
 
 Alle nennenswerten Änderungen an 7MOVEUP. Neueste oben.
 
+## 1.13.0 – 2026-12-26
+
+- **Puls bei Cardio:** Nach dem Abhaken erinnert die Karte an den Puls am Ende (am Gerät ablesen oder 15 Sekunden zählen, mal 4). Fehlt er beim Abschließen, fragt das Fenster danach. Beides ist freiwillig.
+- **Entwicklung sehen:** Auf der Übungsseite steht der Puls je Training als Linie und Liste, getrennt nach Leistung (Watt). Ab 5 Trainings mit gleicher Leistung vergleicht die App Anfang und zuletzt in einem Satz. Unter Fortschritt steht der letzte Wert je Cardio-Übung und führt dorthin.
+- **Behoben:** Ein neues Cardio-Training hat bisher den Puls vom letzten Mal übernommen, auch wenn niemand gemessen hatte. Jetzt startet das Feld leer, Watt und RPM werden weiter vorbelegt.
+- Auf sehr schmalen Handys (unter 350 px) stehen die Cardio-Felder untereinander, damit die Zahlen ganz zu lesen sind.
+- „Neu hier?“: neue Frage „Werde ich bei Cardio fitter?“.
+- Keine Änderung an Datenbank oder Backup-Format, das Feld für den Puls gab es schon.
+
 ## 1.12.2 – 2026-12-26
 
 - **KI-Schätzung mit echtem Google:** Das Antwortschema enthielt Grenzwerte, mit denen Google Anfragen ablehnt. Sie sind raus, geprüft wird weiter auf dem eigenen Server.

@@ -116,5 +116,5 @@ Die GitHub-Pages-Vorschau (`.github/workflows/deploy-pages.yml`) baut mit `BASE_
 
 ## Status
 
-- Veröffentlicht: 1.12.2 (Cloudflare Workers, `main`) – KI-Schätzung: Anfrage an Google korrigiert, siehe `CHANGELOG.md`.
+- Veröffentlicht: 1.13.0 (Cloudflare Workers, `main`) – Puls bei Cardio mit Entwicklung, siehe `CHANGELOG.md`.
 - Supabase ist bewusst nicht angebunden; die Repository-Schicht ist dafür vorbereitet.

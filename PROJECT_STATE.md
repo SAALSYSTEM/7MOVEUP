@@ -1,6 +1,6 @@
 # 7MOVEUP – Projektstand
 
-Stand: Version 1.12.2 (`main`, Cloudflare-Produktion), freigegeben am 2026-12-26. Änderungen: [`CHANGELOG.md`](CHANGELOG.md).
+Stand: Version 1.13.0 (`main`, Cloudflare-Produktion), freigegeben am 2026-12-26. Änderungen: [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Grundsätze
 
@@ -109,7 +109,7 @@ Der Kalender hat keinen eigenen Navigationspunkt; er öffnet sich über „Kalen
 
 ### Neu hier?
 
-- Seite `/welcome`: Start in fünf Schritten, **Daten liegen nur auf dem Gerät → Backup-Knopf**, Installationsanleitung iPhone (Safari) und Android (Chrome), danach 14 Fragen zum Aufklappen (Training, Essen, App und Daten). Ändert sich ein Ablauf oder ein Knopfname, die Antwort dort mitziehen. „Was verlässt mein Handy?“ muss jeden Dienst nennen, mit dem die App spricht.
+- Seite `/welcome`: Start in fünf Schritten, **Daten liegen nur auf dem Gerät → Backup-Knopf**, Installationsanleitung iPhone (Safari) und Android (Chrome), danach 15 Fragen zum Aufklappen (Training, Essen, App und Daten). Ändert sich ein Ablauf oder ein Knopfname, die Antwort dort mitziehen. „Was verlässt mein Handy?“ muss jeden Dienst nennen, mit dem die App spricht.
 - Einstieg: einmalige Karte auf Heute für Nutzer ohne Training (verschwindet nach Besuch oder Wegtippen; Merker `localStorage` `7moveup.welcomeSeen`, nicht im Backup) und dauerhaft unter Mehr → Über.
 
 - `nudgeViewport()` (`src/lib/viewport.ts`) überspringt den Scroll-Impuls, wenn `scrollY > 0`.
