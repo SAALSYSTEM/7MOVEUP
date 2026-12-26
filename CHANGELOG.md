@@ -2,6 +2,12 @@
 
 Alle nennenswerten Änderungen an 7MOVEUP. Neueste oben.
 
+## 1.12.1 – 2026-12-26
+
+- **„Neu hier?“ erweitert:** Essen eintragen ist jetzt ein eigener Schritt. Dazu 14 Fragen zum Aufklappen, zum Beispiel „Training aus Versehen beendet?“, „Wie lege ich mein Ziel fest?“, „Neues Handy?“ und „Was verlässt mein Handy?“. Die bisherigen Tipps stecken in den Antworten.
+- **Motivation auf Heute:** 15 neue Sprüche, 10 davon auf Deutsch. In der deutschen App laufen deutsche und englische gemischt (25 insgesamt), in der englischen nur englische (15).
+- Keine Änderung an Datenbank, Backup-Format oder vorhandenen Daten.
+
 ## 1.12.0 – 2026-12-26
 
 - **Mit KI schätzen:** Nährwerte aus einer Beschreibung, einem Foto oder beidem, zum Beispiel im Restaurant. Der Knopf steht beim Eintragen ganz unten unter „Nicht dabei?“. Das Ergebnis sind Zutaten mit Gramm: antippen, ändern, entfernen oder ergänzen, die Summe rechnet die App sofort neu. ½, ¾ oder alles gegessen, auf Wunsch als Rezept speichern. Einträge bleiben als „KI-Schätzung“ erkennbar.
